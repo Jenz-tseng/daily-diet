@@ -736,7 +736,7 @@ function renderWeek(){
       ? `<em>P ${r0(T.p)}・C ${r0(T.c)}・F ${r0(T.f)} g</em>　${esc(names.slice(0,6).join("、"))}${names.length>6?` 等 ${names.length} 項`:""}`
       : (fut?"":"未記錄");
     html+=`<button type="button" class="wk-day${d===state.date?" cur":""}${fut?" future":""}" data-d="${d}">
-      <span class="wk-d">${WD[i]}${d===today?"・今天":""}<small>${md(d)}${b&&b.weight?`・${b.weight} kg`:""}</small></span>
+      <span class="wk-d">${WD[i]}<small>${d===today?"今天":md(d)}${b&&b.weight?`・${b.weight} kg`:""}</small></span>
       <span class="wk-bar" title="目標 ${r0(tgt)} 大卡"><i style="width:${pct}%;background:${col}"></i><i style="left:${1/1.3*100}%;width:2px;background:var(--muted);border-radius:0"></i></span>
       <span class="wk-k">${T.kcal>0?r0(T.kcal):"—"}${pill}</span>
       ${info?`<span class="wk-info">${info}</span>`:""}
