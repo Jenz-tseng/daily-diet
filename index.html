@@ -87,6 +87,9 @@ button.ghost{font:inherit;background:transparent;color:var(--accent);border:1px 
 .target{display:flex;flex-wrap:wrap;gap:16px;align-items:baseline;margin:6px 0 10px}
 .target .big{font-family:var(--f-num);font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
 .target .big small{font-size:15px;color:var(--muted)}
+.strategy{background:var(--accent-soft);border-radius:10px;padding:12px 14px;margin:0 0 16px}
+.strategy h3{margin:0 0 6px;font-size:15px}
+.strategy ul{margin:0;padding-left:1.2em;display:grid;gap:4px;font-size:14px}
 .macro3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 16px}
 .macro3 div{border-top:3px solid;padding-top:6px}
 .macro3 b{font-family:var(--f-num);font-size:18px;display:block;font-variant-numeric:tabular-nums}
@@ -301,9 +304,11 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
             </select></label>
           <label class="full">目標
             <select id="goal">
-              <option value="lose">減脂（每週約 −0.5 kg）</option>
+              <option value="lose">減重（每週約 −0.5 kg）</option>
+              <option value="cut">減脂保肌（高蛋白，搭配重訓）</option>
+              <option value="recomp">體態重組（減脂同時增肌）</option>
               <option value="keep">維持體重</option>
-              <option value="gain">增肌（每週約 +0.25 kg）</option>
+              <option value="gain">增肌（每月約 +0.5–1 kg）</option>
             </select></label>
         </div>
         <div class="row" style="margin-top:14px">
@@ -319,6 +324,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
         <p class="hint" id="planHint"></p>
         <div class="target" id="target"></div>
         <div class="macro3" id="macros"></div>
+        <div class="strategy" id="strategy"></div>
         <details class="fold" id="servFold">
           <summary>六大類食物份數 <span class="note" id="servHint"></span></summary>
           <div class="tbl"><table id="servings"></table></div>
@@ -432,7 +438,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
         </div>
         <div class="wk-sum" id="wkSum"></div>
         <div id="wkDays"></div>
-        <p class="note" style="margin:8px 0 0">達標＝當天熱量在目標的 60%–110%。點某一天可跳到那天的紀錄。</p>
+        <p class="note" style="margin:8px 0 0" id="wkNote"></p>
       </section>
 
       <section class="card hist">
@@ -522,15 +528,65 @@ function assess(p){
   const bmr = bfSrc==="BMI 推估" ? bmrM : (bmrM+bmrK)/2;
   const act=num(p.activity)||1.2, tdee=bmr*act;
   const floor=Math.max(bmr, male?1500:1200);
-  let target = p.goal==="lose" ? Math.max(floor, tdee-500) : p.goal==="gain" ? tdee+300 : tdee;
+  const g = GOALS[p.goal] ? p.goal : "lose";
+  let target = g==="lose" ? Math.max(floor, tdee-500) : g==="cut" ? Math.max(floor, tdee*0.8)
+    : g==="recomp" ? Math.max(floor, tdee*0.95) : g==="gain" ? tdee*1.1 : tdee;
   target = Math.round(target/50)*50;
   const adjW = bmi>=27 ? ideal+0.25*(w-ideal) : w;
-  const protPerKg = p.goal==="lose"?1.4:p.goal==="gain"?1.6:1.1;
-  const prot = adjW*protPerKg, fat = target*0.28/9, carb = Math.max(0,(target-prot*4-fat*9)/4);
+  // 蛋白質：一般減重 1.4、維持 1.1 g/kg；減脂保肌依去脂體重 2.4 g/kg、體態重組 2.2 g/kg；增肌 1.8 g/kg
+  const prot = g==="cut" ? Math.max(lbm*2.4, adjW*1.6) : g==="recomp" ? Math.max(lbm*2.2, adjW*1.6)
+    : adjW*({lose:1.4,keep:1.1,gain:1.8}[g]);
+  const fat = target*GOALS[g].fatPct/9, carb = Math.max(0,(target-prot*4-fat*9)/4);
   return {bmi,bf,bfSrc,bfRange,ideal,lbm,bmr,bmrM,bmrK,tdee,target,prot,fat,carb,waist,male,h,w,a};
 }
 function bmiClass(b){ return b<18.5?["過輕","warn"]:b<24?["正常","ok"]:b<27?["過重","warn"]:["肥胖","bad"]; }
 function guideFor(k){ return GUIDE.reduce((best,g)=>Math.abs(g.k-k)<Math.abs(best.k-k)?g:best, GUIDE[0]); }
+
+// ---------- 目標與飲食策略 ----------
+// kcal：相對總消耗的調整；pPer：蛋白質 g/kg（lbm=依去脂體重，否則依校正體重）；fatPct：脂肪佔熱量；ok：當天熱量算「達標」的範圍
+const GOALS = {
+  lose:  {name:"減重", desc:"每週約 −0.5 kg", ok:[0.6,1.1], fatPct:0.28},
+  cut:   {name:"減脂保肌", desc:"熱量 −20%、高蛋白", ok:[0.7,1.08], fatPct:0.25},
+  recomp:{name:"體態重組", desc:"接近維持、高蛋白", ok:[0.85,1.08], fatPct:0.25},
+  keep:  {name:"維持體重", desc:"", ok:[0.85,1.1], fatPct:0.28},
+  gain:  {name:"增肌", desc:"熱量 +10%、每月約 +0.5–1 kg", ok:[0.9,1.15], fatPct:0.25},
+};
+const goalOf = p => GOALS[p&&p.goal] ? p.goal : "lose";
+const okRange = () => GOALS[goalOf(state.profile)].ok;
+function strategyHTML(g){
+  const perMeal=r0(A.prot/4), port=Math.max(1,Math.round(A.prot/4/7));
+  const tips = {
+    lose:[
+      `每日比總消耗少約 ${r0(A.tdee-A.target)} 大卡，目標每週下降約 0.5 kg。`,
+      "三餐定時，先吃蔬菜和蛋白質，再吃澱粉。",
+      "用糙米、地瓜等原型澱粉取代白麵包、甜點；含糖飲料改無糖或一分糖。",
+      "每天至少走 7,000–10,000 步，配合每週 2 次肌力訓練。"],
+    cut:[
+      `熱量比總消耗少約 20%（${r0(A.tdee-A.target)} 大卡），目標每週體重下降 0.5–1%，太快容易掉肌肉。`,
+      `蛋白質拉高到 ${r0(A.prot)} g，分 4 次吃，每次約 ${perMeal} g（約 ${port} 份豆魚蛋肉）。`,
+      "醣類集中在訓練前 1–2 小時和訓練後，休息日可少半碗飯。",
+      "每週 3 次以上重量訓練，是保留肌肉的關鍵；有氧用快走或步數補足。",
+      "體重連續 2 週沒變化，再減 100–150 大卡，或增加步數。"],
+    recomp:[
+      "熱量接近總消耗，靠高蛋白和重量訓練同時減脂、長肌肉；體重變化會很慢。",
+      `蛋白質 ${r0(A.prot)} g，分 4 次吃，每次約 ${perMeal} g（約 ${port} 份豆魚蛋肉）。`,
+      "每週 3–4 次重量訓練，訓練日多吃一份澱粉，休息日少一份。",
+      "看腰圍、體脂和訓練重量的進步，不要只看體重。",
+      "適合剛開始訓練、或體脂中等的人。"],
+    keep:[
+      "熱量和總消耗持平，維持目前體重。",
+      `蛋白質約 ${r0(A.prot)} g，每餐都有一份豆魚蛋肉。`,
+      "每週量一次體重，連續兩週上升超過 1 kg 就減少點心或含糖飲料。",
+      "每週 150 分鐘中等強度運動，加 2 次肌力訓練。"],
+    gain:[
+      `熱量比總消耗多約 ${r0(A.target-A.tdee)} 大卡（約 10%），目標每月增加 0.5–1 kg，盈餘太多只會長脂肪。`,
+      `蛋白質 ${r0(A.prot)} g，分 4 次吃，每次約 ${perMeal} g（約 ${port} 份豆魚蛋肉）。`,
+      `醣類 ${r0(A.carb)} g 是訓練燃料：訓練前吃飯糰或香蕉，訓練後吃飯加蛋白質。`,
+      "吃不下就加餐：鮮奶、無糖優格、堅果、地瓜都是方便的熱量來源。",
+      "每週 3–4 次漸進式重量訓練；腰圍一個月增加超過 2 cm，就減少 100–200 大卡。"],
+  }[g];
+  return `<h3>${GOALS[g].name}的飲食策略</h3><ul>${tips.map(t=>`<li>${t}</li>`).join("")}</ul>`;
+}
 
 // ---------- 儲存：Claude 帳號內的私人資料，無法使用時改存本機 ----------
 const local = {
@@ -645,10 +701,11 @@ function renderMetrics(){
 
 function renderPlan(){
   if(!A){ $("target").innerHTML=""; $("macros").innerHTML=""; $("servings").innerHTML=""; $("planHint").textContent=""; return; }
-  const goal={lose:"減脂",keep:"維持",gain:"增肌"}[state.profile.goal];
+  const gk=goalOf(state.profile), goal=GOALS[gk].name, diff=r0(A.target-A.tdee);
   $("planHint").textContent=`基礎代謝 ${r0(A.bmr)} 大卡，加上活動量每日約消耗 ${r0(A.tdee)} 大卡。以「${goal}」為目標，建議每日攝取：`;
   $("target").innerHTML=`<div class="big">${A.target.toLocaleString()}<small> 大卡／天</small></div>
-    <span class="note">${state.profile.goal==="lose"?`每日赤字約 ${r0(A.tdee-A.target)} 大卡`:state.profile.goal==="gain"?"每日盈餘約 300 大卡":"與總消耗持平"}</span>`;
+    <span class="note">${diff<-20?`每日赤字約 ${-diff} 大卡`:diff>20?`每日盈餘約 ${diff} 大卡`:"與總消耗持平"}</span>`;
+  $("strategy").innerHTML=strategyHTML(gk);
   const t=A.target;
   $("macros").innerHTML=`
     <div class="c-p"><b>${r0(A.prot)} g</b><span>蛋白質・${r0(A.prot*4/t*100)}%</span></div>
@@ -777,9 +834,9 @@ function renderWeek(){
     if(T.kcal>0){
       logged++; sumK+=T.kcal; sumP+=T.p; sumC+=T.c; sumF+=T.f;
       if(dayOk(T.kcal,tgt)){ ok++; pill='<span class="pill ok">達標</span>'; }
-      else pill = T.kcal>tgt*1.1 ? '<span class="pill bad">超標</span>' : '<span class="pill warn">偏少</span>';
+      else pill = T.kcal>tgt*okRange()[1] ? '<span class="pill bad">超標</span>' : '<span class="pill warn">偏少</span>';
     }
-    const pct=Math.min(T.kcal/tgt,1.3)/1.3*100, col=T.kcal>tgt*1.1?"var(--bad)":T.kcal<tgt*0.6?"var(--warn)":"var(--accent)";
+    const pct=Math.min(T.kcal/tgt,1.3)/1.3*100, col=T.kcal>tgt*okRange()[1]?"var(--bad)":T.kcal<tgt*okRange()[0]?"var(--warn)":"var(--accent)";
     const names=[...new Set(items.map(x=>x.name))];
     const info = T.kcal>0
       ? `<em>P ${r0(T.p)}・C ${r0(T.c)}・F ${r0(T.f)} g</em>　${esc(names.slice(0,6).join("、"))}${names.length>6?` 等 ${names.length} 項`:""}`
@@ -793,6 +850,7 @@ function renderWeek(){
     </button>`;
   }
   $("wkDays").innerHTML=html;
+  { const [lo,hi]=okRange(); $("wkNote").textContent=`達標＝當天熱量在目標的 ${r0(lo*100)}%–${r0(hi*100)}%（依「${GOALS[goalOf(state.profile)].name}」目標）。點某一天可跳到那天的紀錄。`; }
   const avg=v=>logged?r0(v/logged):"—";
   const diff=r0(sumK-tgt*logged);
   $("wkSum").innerHTML=`
@@ -809,12 +867,12 @@ function renderWeek(){
 const fatOf = (w,hm) => Math.max(0,Math.min(1,(w/(hm*hm)-19)/13));
 function dayKcal(d){ const b=state.recent[d]||(d===state.date?state.day:null)||local.get("day:"+d); return b?{k:totals(b.items||[]).kcal,w:num(b.weight)}:{k:0,w:null}; }
 // 成功控制：有記錄且落在目標的 60%–110%（吃太少不算成功）
-const dayOk = (k,t) => k>=t*0.6 && k<=t*1.1;
+const dayOk = (k,t) => { const [lo,hi]=okRange(); return k>=t*lo && k<=t*hi; };
 function journey(){
   if(!A||state.isExample) return null;
   const p=state.profile, hm=A.h/100, today=todayStr();
   const start=num(p.startWeight)||A.w, sd=p.startDate||today;
-  const lose = p.goal==="lose";
+  const lose = p.goal==="lose"||p.goal==="cut";
   const goal = lose ? (start>24*hm*hm ? r1(23.9*hm*hm) : r1(Math.max(18.5*hm*hm,start-2))) : start;
   let logged=0, ok=0, est=0, lastW=null;
   for(let d=sd, n=0; d<=today && n<400; d=shift(d,1), n++){
