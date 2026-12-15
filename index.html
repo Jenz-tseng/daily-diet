@@ -204,6 +204,30 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .wk-k .pill{margin:0 0 0 6px}
 .wk-info{grid-column:2/-1;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wk-info em{font-style:normal;font-family:var(--f-num)}
+.stepcard{background:var(--sunk);border-radius:12px;padding:10px 14px 12px;margin:-4px 0 14px}
+.track{position:relative;height:74px}
+.trk-line{position:absolute;left:0;right:0;bottom:8px;height:6px;border-radius:99px;background:color-mix(in srgb,var(--fg) 10%,transparent)}
+.trk-fill{position:absolute;left:0;bottom:8px;height:6px;border-radius:99px;background:var(--accent);transition:width 1s ease}
+.trk-flag{position:absolute;right:-2px;bottom:12px;width:22px;height:34px}
+.runner{position:absolute;bottom:6px;width:52px;height:62px;transition:left 1s ease}
+.runner svg{width:100%;height:100%;overflow:visible}
+.runner .rl,.runner .ra{transform-box:view-box;animation:rswA var(--dur,.6s) ease-in-out infinite alternate}
+.runner .rl{transform-origin:27px 42px}.runner .ra{transform-origin:31px 26px}
+.runner .rl.b,.runner .ra.a{animation-name:rswB}
+.runner .rb{animation:rbob calc(var(--dur,.6s)/1) ease-in-out infinite alternate}
+.runner .tail{transform-box:view-box;transform-origin:28px 10px;animation:rswB var(--dur,.6s) ease-in-out infinite alternate}
+@keyframes rswA{from{transform:rotate(38deg)}to{transform:rotate(-38deg)}}
+@keyframes rswB{from{transform:rotate(-38deg)}to{transform:rotate(38deg)}}
+@keyframes rbob{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+.runner.idle .rl,.runner.idle .ra,.runner.idle .rb,.runner.idle .tail{animation:none}
+.runner.done .rb{animation:rjump .5s ease-in-out infinite alternate}
+.runner.done .rl,.runner.done .tail{animation:none}
+.runner.done .ra{animation:none;transform:rotate(180deg)}
+@keyframes rjump{from{transform:translateY(0)}to{transform:translateY(-8px)}}
+.stepinfo{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:13px;color:var(--muted)}
+.stepinfo b{font-family:var(--f-num);font-size:22px;color:var(--fg);font-variant-numeric:tabular-nums}
+.stepinfo .pill{margin:0}
+@media (prefers-reduced-motion:reduce){.runner *{animation:none!important}}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
@@ -321,8 +345,8 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
             <label style="flex-direction:row;align-items:center;gap:6px">步數
               <input id="daySteps" type="number" inputmode="numeric" step="1" min="0" style="width:90px" placeholder="步"></label>
           </div>
-          <p class="note" id="stepNote" style="margin:0;flex-basis:100%;text-align:right" hidden></p>
         </div>
+        <div class="stepcard" id="stepCard"></div>
         <div class="prog">
           <svg class="ring" id="ring" viewBox="0 0 150 150" width="150" height="150" role="img" aria-label="今日熱量進度"></svg>
           <div class="bars" id="bars"></div>
@@ -947,11 +971,44 @@ $("meals").addEventListener("click",e=>{
   });
   renderLog(); saveDay();
 });
-// 步行消耗粗估：每步約 0.0005 × 體重(kg) 大卡（70 kg 約 0.035 大卡／步）
+// 步數卡：小人沿跑道跑向今日目標，步數越多跑越快；達標後跳起來歡呼
+const STEP_GOAL=8000;
+function runnerSVG(sex){
+  const shirt = sex==="f" ? "var(--prot)" : "var(--accent)", pants="var(--fat)";
+  const leg = c => `<g class="rl ${c}"><path d="M27 42 L28 53 L25 62" stroke="${pants}" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="27" cy="63" rx="4.5" ry="2.2" fill="var(--fg)"/></g>`;
+  const arm = (c,op) => `<g class="ra ${c}" opacity="${op}"><path d="M31 26 L32 34 L37 38" stroke="${shirt}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="38" cy="39" r="2.6" fill="var(--skin)"/></g>`;
+  const hair = sex==="f"
+    ? `<g class="tail"><path d="M28 10 Q18 10 16 20 Q22 16 28 14 Z" fill="var(--hair)"/></g><path d="M26 11 Q27 2 35 3 Q43 4 42 12 Q37 7 26 11 Z" fill="var(--hair)"/>`
+    : `<path d="M27 11 Q27 3 35 3 Q43 4 42 11 Q36 7 27 11 Z" fill="var(--hair)"/>`;
+  return `<svg viewBox="0 0 60 70" aria-hidden="true"><g class="rb">
+    ${leg("b")}${arm("b",.65)}
+    <path d="M32 22 L27 42" stroke="${shirt}" stroke-width="10" stroke-linecap="round"/>
+    ${leg("a")}
+    <circle cx="35" cy="12" r="8.5" fill="var(--skin)"/>${hair}
+    <circle cx="38.5" cy="12" r="1.3" fill="var(--face)"/>
+    <path d="M37 16 Q39.5 17.5 41.5 15.5" stroke="var(--face)" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <ellipse cx="38" cy="15" rx="1.8" ry="1" fill="var(--prot)" opacity=".4"/>
+    ${arm("a",1)}</g></svg>`;
+}
+const FLAG=`<svg class="trk-flag" viewBox="0 0 22 34" aria-hidden="true"><line x1="3" y1="2" x2="3" y2="34" stroke="var(--muted)" stroke-width="2"/><path d="M4 3 H20 L16 8 L20 13 H4 Z" fill="var(--accent)"/></svg>`;
+let stepP=0;
 function stepNote(){
-  const st=num(state.day.steps), w=num(state.day.weight)||num(state.profile&&state.profile.weight)||65;
-  $("stepNote").hidden=!st;
-  if(st) $("stepNote").textContent=`走路約消耗 ${r0(st*w*0.0005)} 大卡（每日目標已含日常活動量，這是參考值）`;
+  const st=num(state.day.steps)||0, w=num(state.day.weight)||num(state.profile&&state.profile.weight)||65;
+  const p=Math.min(st/STEP_GOAL,1), done=st>=STEP_GOAL, sex=state.profile&&state.profile.sex;
+  const cls = !st ? "idle" : done ? "done" : "";
+  const dur = (0.75-0.4*p).toFixed(2)+"s";
+  $("stepCard").innerHTML = `<div class="track" role="img" aria-label="今日步數 ${st} 步，目標 ${STEP_GOAL} 步">
+      <div class="trk-line"></div><div class="trk-fill" style="width:${stepP*100}%"></div>${FLAG}
+      <div class="runner ${cls}" style="left:calc((100% - 60px) * ${stepP});--dur:${dur}">${runnerSVG(sex)}</div>
+    </div>
+    <div class="stepinfo">${st
+      ? `<span><b>${st.toLocaleString()}</b> 步</span><span>目標 ${STEP_GOAL.toLocaleString()}</span>
+         ${done?'<span class="pill ok">達標！</span>':`<span>還差 ${(STEP_GOAL-st).toLocaleString()} 步</span>`}
+         <span>走路約消耗 ${r0(st*w*0.0005)} 大卡</span>`
+      : `<span>今天還沒有步數。在上方「步數」填入，或用 iPhone 捷徑從健康 App 帶入。</span>`}</div>`;
+  // 從上一次的位置跑到新位置
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ const c=$("stepCard"); c.querySelector(".runner").style.left=`calc((100% - 60px) * ${p})`; c.querySelector(".trk-fill").style.width=`${p*100}%`; }));
+  stepP=p;
 }
 let sT; $("daySteps").addEventListener("input",()=>{ clearTimeout(sT); sT=setTimeout(()=>{ const v=num($("daySteps").value); state.day.steps=v==null?null:Math.max(0,Math.round(v)); saveDay(); stepNote(); },700); });
 let wT; $("dayWeight").addEventListener("input",()=>{ clearTimeout(wT); wT=setTimeout(()=>{ state.day.weight=num($("dayWeight").value); saveDay(); },700); });
