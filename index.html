@@ -124,10 +124,10 @@ details p,details li{font-size:13px;color:var(--muted)}
 .chip{font:inherit;font-size:13px;background:var(--sunk);color:var(--fg);border:1px solid transparent;border-radius:99px;padding:4px 10px;cursor:pointer;text-align:left}
 .chip:hover{border-color:var(--accent)}
 .chip em{font-style:normal;color:var(--muted);font-family:var(--f-num);font-size:12px;margin-left:4px}
-.custom{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-items:end;margin-top:10px}
-.custom .nm,.custom .cbtns{grid-column:1/-1}
-.cbtns{display:flex;gap:8px;justify-content:flex-end}
-@media (max-width:560px){.custom{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.custom{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) auto;gap:8px;align-items:end;margin-top:10px}
+.custom.c4{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:0}
+.cman{margin-top:10px;padding:10px;border-radius:10px;background:var(--sunk)}
+@media (max-width:480px){.custom{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.custom #cAdd{grid-column:1/-1}.custom.c4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .photo{margin-top:14px;padding:12px;border:1px dashed var(--accent);border-radius:10px;background:var(--accent-soft)}
 .upbtn{display:inline-flex;flex-direction:row;align-items:center;color:var(--accent-ink);background:var(--accent);border:0;font-weight:700;font-size:14px;padding:8px 14px;border-radius:8px;cursor:pointer}
@@ -360,17 +360,21 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
             </div>
           </div>
           <details>
-            <summary>自訂食物（輸入名稱可自動計算）</summary>
-            <p class="note" id="cHint" style="margin:8px 0 0" hidden>填好名稱後按「自動計算」，會估算熱量與營養；份量不填會用常見一份。數字都可以再修改。</p>
+            <summary>自訂食物（輸入名稱和份量，AI 自動計算）</summary>
             <div class="custom">
-              <label class="nm">名稱<input id="cName" placeholder="例如：雞肉飯一碗"></label>
-              <label>份量<input id="cG" type="number" inputmode="decimal" placeholder="g"></label>
-              <label>熱量<input id="cKcal" type="number" inputmode="decimal" placeholder="kcal"></label>
-              <label>蛋白質<input id="cP" type="number" inputmode="decimal" placeholder="g"></label>
-              <label>醣類<input id="cC" type="number" inputmode="decimal" placeholder="g"></label>
-              <label>脂肪<input id="cF" type="number" inputmode="decimal" placeholder="g"></label>
-              <div class="cbtns"><button class="ghost" type="button" id="cAuto" hidden>自動計算</button>
-              <button class="primary" type="button" id="cAdd">加入</button></div>
+              <label class="nm">名稱<input id="cName" placeholder="例如：雞肉飯" enterkeyhint="next"></label>
+              <label class="qt">份量<input id="cG" placeholder="例如：一碗、200g" enterkeyhint="done"></label>
+              <button class="primary" type="button" id="cAdd">加入</button>
+            </div>
+            <p class="note" id="cHint" style="margin:6px 0 0">份量可寫「一碗」「兩顆」或公克數；不填就用常見一份。加入後可在下方調整數量。</p>
+            <div class="cman" id="cManual" hidden>
+              <p class="note" style="margin:0 0 6px" id="cManNote">自己輸入熱量與營養（選填營養素）：</p>
+              <div class="custom c4">
+                <label>熱量<input id="cKcal" type="number" inputmode="decimal" placeholder="kcal"></label>
+                <label>蛋白質<input id="cP" type="number" inputmode="decimal" placeholder="g"></label>
+                <label>醣類<input id="cC" type="number" inputmode="decimal" placeholder="g"></label>
+                <label>脂肪<input id="cF" type="number" inputmode="decimal" placeholder="g"></label>
+              </div>
             </div>
           </details>
         </div>
@@ -864,48 +868,53 @@ $("saveProfile").addEventListener("click",async()=>{
 $("q").addEventListener("input",renderFoods);
 $("foods").addEventListener("click",e=>{ const c=e.target.closest(".chip"); if(!c) return;
   const f=FOODS[+c.dataset.i]; addItem({name:f.name,unit:f.unit,kcal:f.kcal,p:f.p,c:f.c,f:f.f}); });
-// 自訂食物：可用 AI 依名稱估算（份量不填時用常見一份），改份量時依每 100 g 數值重新換算
-let cPer=null, cCtl=null;
-async function cAutoCalc(){
-  const name=$("cName").value.trim();
-  if(!name){ toast("請先填寫名稱"); $("cName").focus(); return false; }
-  if(engine==="proxy"&&!local.get("pwd")){ $("aiCfg").open=true; $("photo").scrollIntoView({block:"center"}); toast("請先輸入使用密碼"); return false; }
-  if(cCtl) cCtl.abort();
-  const ctl=cCtl=new AbortController();
-  $("cAuto").disabled=true; $("cAuto").textContent="計算中…";
-  try{
-    const res=await analyze({names:[name]},ctl.signal);
-    if(ctl!==cCtl) return false;
-    const x=res&&Array.isArray(res.items)&&res.items[0];
-    if(!x||!(+x.kcal100>=0)) throw {code:"invalid_json"};
-    cPer={name,k:+x.kcal100||0,p:+x.p100||0,c:+x.c100||0,f:+x.f100||0};
-    if(!num($("cG").value)) $("cG").value=r0(+x.grams||100);
-    cFill(); return true;
-  }catch(e){
-    if(ctl===cCtl&&!(e&&e.code==="cancelled")) toast(photoErr(e&&e.code));
-    return false;
-  }finally{ if(ctl===cCtl){ $("cAuto").disabled=false; $("cAuto").textContent="自動計算"; } }
+// 自訂食物：只填名稱與份量，由 AI 估算熱量與營養；沒有 AI 或 AI 失敗時才顯示手動欄位
+let cCtl=null;
+// 份量是純數字或「200g / 200 克 / 200公克」時當作公克數
+const gramsOf = s => { const m=String(s).trim().match(/^(\d+(?:\.\d+)?)\s*(g|公克|克|gram|grams)?$/i); return m?+m[1]:null; };
+// 各種回傳形狀都接受：{items:[…]}、[…]、單一品項物件
+function itemsOf(res){
+  if(Array.isArray(res)) return res;
+  if(res&&Array.isArray(res.items)) return res.items;
+  if(res&&res.kcal100!=null) return [res];
+  if(res&&typeof res==="object"){ const a=Object.values(res).find(Array.isArray); if(a) return a; }
+  return [];
 }
-function cFill(){
-  if(!cPer) return;
-  const g=num($("cG").value)||0;
-  $("cKcal").value=r0(cPer.k*g/100); $("cP").value=r1(cPer.p*g/100); $("cC").value=r1(cPer.c*g/100); $("cF").value=r1(cPer.f*g/100);
-}
-$("cAuto").addEventListener("click",cAutoCalc);
-$("cG").addEventListener("input",()=>{ if(cPer&&cPer.name===$("cName").value.trim()) cFill(); });
-$("cName").addEventListener("input",()=>{ cPer=null; });
-$("cAdd").addEventListener("click",async()=>{
-  const name=$("cName").value.trim();
-  if(!name){ toast("請填寫名稱"); return; }
-  // 沒填熱量時先自動計算
-  if(num($("cKcal").value)==null){
-    if(!engine){ toast("請填寫熱量"); return; }
-    if(!await cAutoCalc()) return;
+function cManualShow(msg){ $("cManual").hidden=false; $("cManNote").textContent=msg; }
+function cClear(){ ["cName","cG","cKcal","cP","cC","cF"].forEach(id=>$(id).value=""); }
+async function cAddFood(){
+  const name=$("cName").value.trim(), portion=$("cG").value.trim();
+  if(!name){ toast("請填寫名稱"); $("cName").focus(); return; }
+  const g=gramsOf(portion), kc=num($("cKcal").value);
+  // 手動填了熱量就直接用
+  if(kc!=null){
+    addItem({name,unit:portion?`${portion}・自訂`:"自訂",kcal:kc,p:num($("cP").value)||0,c:num($("cC").value)||0,f:num($("cF").value)||0});
+    cClear(); if(engine) $("cManual").hidden=true; return;
   }
-  const g=num($("cG").value);
-  addItem({name,unit:g?`${r0(g)} g・自訂`:"自訂",kcal:num($("cKcal").value)||0,p:num($("cP").value)||0,c:num($("cC").value)||0,f:num($("cF").value)||0});
-  ["cName","cG","cKcal","cP","cC","cF"].forEach(id=>$(id).value=""); cPer=null;
-});
+  if(!engine){ cManualShow("這裡無法使用 AI 計算，請自己輸入熱量："); $("cKcal").focus(); return; }
+  if(engine==="proxy"&&!local.get("pwd")){ $("aiCfg").open=true; $("photo").scrollIntoView({block:"center"}); toast("請先輸入使用密碼"); return; }
+  if(cCtl) cCtl.abort();
+  const ctl=cCtl=new AbortController(), btn=$("cAdd");
+  btn.disabled=true; btn.textContent="計算中…";
+  try{
+    const label = portion&&g==null ? `${name}（份量：${portion}）` : name;
+    const res=await analyze({names:[label]},ctl.signal);
+    if(ctl!==cCtl) return;
+    const x=itemsOf(res)[0];
+    const k100=x&&num(x.kcal100);
+    if(k100==null||k100<0) throw {code:"invalid_json"};
+    const grams = g!=null ? g : (num(x.grams)||100), q=grams/100;
+    const unit = portion ? (g!=null?`${r0(grams)} g・自訂`:`${portion}（約 ${r0(grams)} g）`) : `約 ${r0(grams)} g`;
+    addItem({name,unit,kcal:r0(k100*q),p:r1((num(x.p100)||0)*q),c:r1((num(x.c100)||0)*q),f:r1((num(x.f100)||0)*q)});
+    cClear(); $("cManual").hidden=true;
+  }catch(e){
+    if(ctl!==cCtl||(e&&e.code==="cancelled")) return;
+    toast(photoErr(e&&e.code));
+    cManualShow("AI 這次沒算出來。可以再按一次「加入」重試，或自己輸入熱量：");
+  }finally{ if(ctl===cCtl){ btn.disabled=false; btn.textContent="加入"; } }
+}
+$("cAdd").addEventListener("click",cAddFood);
+["cName","cG"].forEach(id=>$(id).addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing){ e.preventDefault(); id==="cName"?$("cG").focus():cAddFood(); } }));
 function addItem(f){
   const meal=$("meal").value;
   state.day.items=[...state.day.items,{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),meal,qty:1,...f}];
@@ -958,7 +967,7 @@ function pwdState(){
   $("aiCfgSum").textContent = has ? "使用密碼已設定（點此修改）" : "輸入使用密碼（拍照辨識需要）";
   $("aiCfg").open = !has;
 }
-function showAutoCalc(){ $("cAuto").hidden=false; $("cHint").hidden=false; }
+function showAutoCalc(){ $("cManual").hidden=true; }
 async function initPhoto(){
   if(!(window.claude && window.claude.use)){
     if(!PROXY_URL) return;
@@ -1066,7 +1075,7 @@ $("pRecalc").addEventListener("click",async()=>{
   try{
     const res=await analyze({names:idx.map(i=>pFound[i].name.trim())},ctl.signal);
     if(ctl!==pCtl) return;
-    const items=Array.isArray(res&&res.items)?res.items:[];
+    const items=itemsOf(res);
     idx.forEach((i,j)=>{ const x=items[j]; if(!x) return;
       Object.assign(pFound[i],{name:pFound[i].name.trim(),orig:pFound[i].name.trim(),k100:+x.kcal100||0,p100:+x.p100||0,c100:+x.c100||0,f100:+x.f100||0,stale:false}); });
     pShowItems();

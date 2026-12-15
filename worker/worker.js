@@ -75,16 +75,15 @@ export default {
 
     const model = env.MODEL || DEFAULT_MODEL;
     let res = await callResponses(env, model, prompt, image);
-    if (res.status && res.status !== 429 && model !== FALLBACK_MODEL) {
-      console.error("primary model failed", model, res.status, res.detail);
+    let out = res.status ? null : normalize(res.text);
+    if (!out && res.status !== 429 && model !== FALLBACK_MODEL) {
+      console.error("primary model failed", model, res.status || "bad_json", res.detail || String(res.text).slice(0, 300));
       res = await callChat(env, FALLBACK_MODEL, prompt, image);
+      out = res.status ? null : normalize(res.text);
     }
     if (res.status) return json({ error: res.status === 429 ? "rate_limited" : "upstream_error" }, res.status === 429 ? 429 : 502, origin);
-    try {
-      return json({ ...JSON.parse(res.text), model: res.model }, 200, origin);
-    } catch {
-      return json({ error: "invalid_json" }, 502, origin);
-    }
+    if (!out) { console.error("invalid json", String(res.text).slice(0, 300)); return json({ error: "invalid_json" }, 502, origin); }
+    return json({ ...out, model: res.model }, 200, origin);
   },
 };
 
@@ -124,4 +123,16 @@ async function callChat(env, model, prompt, image) {
   if (!r.ok) return { status: r.status, detail: (await r.text()).slice(0, 300) };
   const data = await r.json();
   return { text: data.choices[0].message.content, model };
+}
+
+// 模型偶爾回傳陣列、單一物件，或包在 ```json 裡；統一成 {items:[…], note}
+function normalize(text) {
+  if (typeof text !== "string") return null;
+  let v;
+  try { v = JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")); } catch { return null; }
+  if (Array.isArray(v)) return { items: v };
+  if (v && Array.isArray(v.items)) return v;
+  if (v && v.kcal100 != null) return { items: [v] };
+  const arr = v && typeof v === "object" && Object.values(v).find(Array.isArray);
+  return arr ? { ...v, items: arr } : null;
 }
