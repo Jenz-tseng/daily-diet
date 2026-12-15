@@ -1174,9 +1174,10 @@ $("pAdd").addEventListener("click",()=>{
   initRemote(); initPhoto();
   importFromUrl();
 })();
-// 從 iPhone「捷徑」帶入 Apple 健康資料：網址加上 ?steps=8532&weight=72.4&date=2026-12-15（date 可省略，預設今天）
+// 從 iPhone「捷徑」帶入 Apple 健康資料：網址加上 #steps=8532&weight=72.4&date=2026-12-15（date 可省略，預設今天）
+// 建議用 # 而不是 ?：# 後面的內容不會傳到伺服器
 function importFromUrl(){
-  let q; try{ q=new URLSearchParams(location.search); }catch(e){ return; }
+  let q; try{ q=new URLSearchParams(/steps=|weight=/.test(location.hash)?location.hash.slice(1):location.search); }catch(e){ return; }
   const clean = v => v==null ? null : num(String(v).replace(/[,，\s]/g,""));
   const steps=clean(q.get("steps")), weight=clean(q.get("weight"));
   if(steps==null&&weight==null) return;
@@ -1185,7 +1186,7 @@ function importFromUrl(){
   if(steps!=null&&steps>=0) state.day.steps=Math.round(steps);
   if(weight!=null&&weight>20&&weight<400) state.day.weight=Math.round(weight*10)/10;
   saveDay(); renderLog();
-  try{ history.replaceState(null,"",location.pathname+location.hash); }catch(e){}
+  try{ history.replaceState(null,"",location.pathname); }catch(e){}
   const parts=[]; if(steps!=null) parts.push(`步數 ${Math.round(steps).toLocaleString()}`); if(weight!=null) parts.push(`體重 ${state.day.weight} kg`);
   setTimeout(()=>toast(`已從健康 App 匯入 ${md(d)}：${parts.join("、")}`),300);
 }
