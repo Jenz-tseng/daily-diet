@@ -1,3 +1,7 @@
 name = "daily-diet-api"
 main = "worker.js"
 compatibility_date = "2025-01-01"
+
+[vars]
+MODEL = "gpt-6-luna"
+REASONING_EFFORT = "low"

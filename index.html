@@ -181,6 +181,28 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
 .hist svg{width:100%;height:auto;display:block}
 .hist text{font-family:var(--f-num);font-size:10px;fill:var(--muted)}
+.wk-nav{display:flex;align-items:center;gap:8px;margin:6px 0 12px}
+.wk-nav b{font-family:var(--f-num);font-size:15px;min-width:118px;text-align:center}
+.wk-nav button{padding:4px 10px}
+.wk-nav #wkNow{margin-left:auto}
+.wk-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+@media (max-width:480px){.wk-sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wk-sum div{background:var(--sunk);border-radius:10px;padding:8px 10px;min-width:0}
+.wk-sum span{display:block;font-size:12px;color:var(--muted)}
+.wk-sum b{font-family:var(--f-num);font-size:18px;font-variant-numeric:tabular-nums}
+.wk-sum b small{font-size:12px;color:var(--muted);font-weight:400;margin-left:2px}
+.wk-day{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:4px 10px;align-items:center;width:100%;font:inherit;color:var(--fg);text-align:left;background:transparent;border:0;border-top:1px solid var(--line);padding:9px 2px;cursor:pointer}
+.wk-day:hover{background:var(--sunk)}
+.wk-day.cur{background:var(--accent-soft)}
+.wk-day.future{opacity:.5}
+.wk-d{font-size:13px;line-height:1.25}
+.wk-d small{display:block;font-family:var(--f-num);color:var(--muted);font-size:11px}
+.wk-bar{height:8px;border-radius:99px;background:var(--sunk);position:relative;overflow:hidden}
+.wk-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+.wk-k{font-family:var(--f-num);font-size:13px;white-space:nowrap;text-align:right}
+.wk-k .pill{margin:0 0 0 6px}
+.wk-info{grid-column:2/-1;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-info em{font-style:normal;font-family:var(--f-num)}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
@@ -353,6 +375,19 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
           </details>
         </div>
         <div id="meals"></div>
+      </section>
+
+      <section class="card week" id="week">
+        <h2>本週飲食</h2>
+        <div class="wk-nav">
+          <button class="ghost" type="button" id="wkPrev" aria-label="上一週">‹</button>
+          <b id="wkLabel"></b>
+          <button class="ghost" type="button" id="wkNext" aria-label="下一週">›</button>
+          <button class="ghost" type="button" id="wkNow">本週</button>
+        </div>
+        <div class="wk-sum" id="wkSum"></div>
+        <div id="wkDays"></div>
+        <p class="note" style="margin:8px 0 0">達標＝當天熱量在目標的 60%–110%。點某一天可跳到那天的紀錄。</p>
       </section>
 
       <section class="card hist">
@@ -669,7 +704,53 @@ function renderHistory(){
   s+=`<line x1="${pl}" x2="${W-pr}" y1="${y(tgt)}" y2="${y(tgt)}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
   s+=`</svg>`;
   $("hist").innerHTML=s;
+  renderWeek();
   renderJourney();
+}
+
+// ---------- 本週飲食：週一到週日 ----------
+const mondayOf = d => { const t=new Date(d+"T12:00:00"); return shift(d, -((t.getDay()+6)%7)); };
+const WD=["週一","週二","週三","週四","週五","週六","週日"];
+let wkStart=null;
+function dayRec(d){ return state.recent[d]||(d===state.date?state.day:null)||local.get("day:"+d); }
+function renderWeek(){
+  if(!$("wkDays")) return;
+  const today=todayStr(); wkStart=wkStart||mondayOf(today);
+  const tgt=A?A.target:2000, end=shift(wkStart,6);
+  $("wkLabel").textContent=`${md(wkStart)} – ${md(end)}`;
+  $("wkNext").disabled = shift(wkStart,7)>today;
+  $("wkNow").hidden = wkStart===mondayOf(today);
+  let sumK=0,sumP=0,sumC=0,sumF=0,logged=0,ok=0,past=0,html="";
+  for(let i=0;i<7;i++){
+    const d=shift(wkStart,i), b=dayRec(d), items=(b&&b.items)||[], T=totals(items), fut=d>today;
+    if(!fut) past++;
+    let pill="";
+    if(T.kcal>0){
+      logged++; sumK+=T.kcal; sumP+=T.p; sumC+=T.c; sumF+=T.f;
+      if(dayOk(T.kcal,tgt)){ ok++; pill='<span class="pill ok">達標</span>'; }
+      else pill = T.kcal>tgt*1.1 ? '<span class="pill bad">超標</span>' : '<span class="pill warn">偏少</span>';
+    }
+    const pct=Math.min(T.kcal/tgt,1.3)/1.3*100, col=T.kcal>tgt*1.1?"var(--bad)":T.kcal<tgt*0.6?"var(--warn)":"var(--accent)";
+    const names=[...new Set(items.map(x=>x.name))];
+    const info = T.kcal>0
+      ? `<em>P ${r0(T.p)}・C ${r0(T.c)}・F ${r0(T.f)} g</em>　${esc(names.slice(0,6).join("、"))}${names.length>6?` 等 ${names.length} 項`:""}`
+      : (fut?"":"未記錄");
+    html+=`<button type="button" class="wk-day${d===state.date?" cur":""}${fut?" future":""}" data-d="${d}">
+      <span class="wk-d">${WD[i]}${d===today?"・今天":""}<small>${md(d)}${b&&b.weight?`・${b.weight} kg`:""}</small></span>
+      <span class="wk-bar" title="目標 ${r0(tgt)} 大卡"><i style="width:${pct}%;background:${col}"></i><i style="left:${1/1.3*100}%;width:2px;background:var(--muted);border-radius:0"></i></span>
+      <span class="wk-k">${T.kcal>0?r0(T.kcal):"—"}${pill}</span>
+      ${info?`<span class="wk-info">${info}</span>`:""}
+    </button>`;
+  }
+  $("wkDays").innerHTML=html;
+  const avg=v=>logged?r0(v/logged):"—";
+  const diff=r0(sumK-tgt*logged);
+  $("wkSum").innerHTML=`
+    <div><span>記錄天數</span><b>${logged}<small>/ ${past||7} 天</small></b></div>
+    <div><span>達標天數</span><b>${ok}<small>天</small></b></div>
+    <div><span>平均每天</span><b>${avg(sumK)}<small>大卡</small></b></div>
+    <div><span>${logged?(diff>0?"比目標多":"比目標少"):"本週累計"}</span><b>${logged?Math.abs(diff):0}<small>大卡</small></b></div>
+    ${A&&logged?`<div style="grid-column:1/-1"><span>平均三大營養素（目標）</span><b style="font-size:14px">蛋白質 ${avg(sumP)}<small>/${r0(A.prot)} g</small>　醣類 ${avg(sumC)}<small>/${r0(A.carb)} g</small>　脂肪 ${avg(sumF)}<small>/${r0(A.fat)} g</small></b></div>`:""}`;
 }
 
 // ---------- 減重進度與小人 ----------
@@ -862,6 +943,10 @@ $("histSeg").addEventListener("click",e=>{
   hist.from=$("histFrom").value; hist.to=$("histTo").value; renderHistory();
   const r=histDays(); if(hist.from&&hist.to&&r.from!==(hist.from<hist.to?hist.from:hist.to)) toast(`最多顯示 ${HIST_MAX} 天，已從 ${md(r.from)} 開始`);
 }));
+$("wkPrev").addEventListener("click",()=>{ wkStart=shift(wkStart,-7); renderWeek(); });
+$("wkNext").addEventListener("click",()=>{ wkStart=shift(wkStart,7); renderWeek(); });
+$("wkNow").addEventListener("click",()=>{ wkStart=null; renderWeek(); });
+$("wkDays").addEventListener("click",e=>{ const r=e.target.closest("[data-d]"); if(!r||r.classList.contains("future")) return; goDate(r.dataset.d); $("log").scrollIntoView({behavior:"smooth",block:"start"}); });
 $("hist").addEventListener("click",e=>{ const r=e.target.closest("[data-d]"); if(r) goDate(r.dataset.d); });
 
 // ---------- 拍照估算：把照片交給 Claude 辨識，結果確認後才加入 ----------
@@ -1019,7 +1104,7 @@ async function analyzePhoto(file){
       grams:Math.max(0,+x.grams||0),k100:+x.kcal100||0,p100:+x.p100||0,c100:+x.c100||0,f100:+x.f100||0,on:true,stale:false}));
     $("pStop").hidden=true;
     if(!pFound.length){ $("pStatus").textContent="照片中沒有辨識到食物"; $("pNote").textContent="換一張清楚一點、從上方拍的照片再試，或按「新增品項」自己輸入。"; $("pActions").hidden=false; pShowItems(); return; }
-    $("pNote").textContent=(res.note?res.note+" ":"")+"可以修改克數；品項認錯就改名稱，再按「重新計算」。";
+    $("pNote").textContent=(res.note?res.note+" ":"")+"可以修改克數；品項認錯就改名稱，再按「重新計算」。"+(res.model?`（辨識模型：${esc(res.model)}）`:"");
     pShowItems(); $("pActions").hidden=false;
   }catch(e){
     if(ctl!==pCtl) return;
