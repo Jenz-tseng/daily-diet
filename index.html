@@ -121,6 +121,7 @@ details p,details li{font-size:13px;color:var(--muted)}
 
 .add{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
 .foods{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:190px;overflow-y:auto}
+.ffold{margin-top:10px}
 .chip{font:inherit;font-size:13px;background:var(--sunk);color:var(--fg);border:1px solid transparent;border-radius:99px;padding:4px 10px;cursor:pointer;text-align:left}
 .chip:hover{border-color:var(--accent)}
 .chip em{font-style:normal;color:var(--muted);font-family:var(--f-num);font-size:12px;margin-left:4px}
@@ -329,7 +330,10 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
             <label style="flex:1 1 180px">搜尋食物
               <input id="q" type="search" placeholder="例如：便當、雞胸、豆漿"></label>
           </div>
-          <div class="foods" id="foods"></div>
+          <details class="fold ffold" id="foodFold">
+            <summary>常用食物清單 <span class="note" id="foodSum">點開後點選即可加入</span></summary>
+            <div class="foods" id="foods"></div>
+          </details>
           <div class="photo" id="photo" hidden>
             <div class="row">
               <label class="ghost upbtn" for="pFile">食物照片計算</label>
@@ -363,10 +367,10 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
             <summary>自訂食物（輸入名稱和份量，AI 自動計算）</summary>
             <div class="custom">
               <label class="nm">名稱<input id="cName" placeholder="例如：雞肉飯" enterkeyhint="next"></label>
-              <label class="qt">份量<input id="cG" placeholder="例如：一碗、200g" enterkeyhint="done"></label>
+              <label class="qt">份量<input id="cG" placeholder="例如：一碗、200g、1杯700ml 一分糖" enterkeyhint="done"></label>
               <button class="primary" type="button" id="cAdd">加入</button>
             </div>
-            <p class="note" id="cHint" style="margin:6px 0 0">份量可寫「一碗」「兩顆」或公克數；不填就用常見一份。加入後可在下方調整數量。</p>
+            <p class="note" id="cHint" style="margin:6px 0 0">份量可寫「一碗」「兩顆」、公克數，飲料可寫「1杯700ml 一分糖 少冰」；不填就用常見一份。加入後可在下方調整數量。</p>
             <div class="cman" id="cManual" hidden>
               <p class="note" style="margin:0 0 6px" id="cManNote">自己輸入熱量與營養（選填營養素）：</p>
               <div class="custom c4">
@@ -655,13 +659,14 @@ function renderLog(){
         <div class="qty"><button type="button" data-act="dec" aria-label="減少份量">−</button><span>×${i.qty}</span><button type="button" data-act="inc" aria-label="增加份量">+</button></div>
         <div class="kc">${r0(i.kcal*i.qty)}</div>
         <button class="del" type="button" data-act="del" aria-label="刪除">×</button></div>`).join("")
-      : `<div class="empty">還沒有紀錄，從上方點選食物加入${name}。</div>`}</div>`;
+      : `<div class="empty">還沒有紀錄，從上方常用食物清單或自訂食物加入${name}。</div>`}</div>`;
   }).join("");
 }
 
 function renderFoods(){
   const q=$("q").value.trim();
   const list=FOODS.filter(f=>!q||f.name.includes(q)||f.cat.includes(q));
+  $("foodSum").textContent = q ? `找到 ${list.length} 項` : "點開後點選即可加入";
   $("foods").innerHTML = list.length ? list.map(f=>`<button type="button" class="chip" data-i="${FOODS.indexOf(f)}">${esc(f.name)} ${esc(f.unit)}<em>${f.kcal}</em></button>`).join("")
     : `<span class="note">找不到「${esc(q)}」，可以用下方自訂食物加入。</span>`;
 }
@@ -865,7 +870,7 @@ $("saveProfile").addEventListener("click",async()=>{
   formSummary(); $("formFold").open=false;
 });
 
-$("q").addEventListener("input",renderFoods);
+$("q").addEventListener("input",()=>{ renderFoods(); if($("q").value.trim()) $("foodFold").open=true; });
 $("foods").addEventListener("click",e=>{ const c=e.target.closest(".chip"); if(!c) return;
   const f=FOODS[+c.dataset.i]; addItem({name:f.name,unit:f.unit,kcal:f.kcal,p:f.p,c:f.c,f:f.f}); });
 // 自訂食物：只填名稱與份量，由 AI 估算熱量與營養；沒有 AI 或 AI 失敗時才顯示手動欄位
@@ -992,7 +997,10 @@ grams 為公克；kcal100 為每 100 公克大卡；p100/c100/f100 為每 100 �
 const RECALC_PROMPT = `你是台灣的營養師。以下是使用者確認過的食物名稱，請依台灣常見做法估計每一樣的每 100 公克營養。
 只回覆 JSON，items 順序與名稱要和輸入完全相同，不要其他文字：
 {"items":[{"name":"白飯","grams":160,"kcal100":175,"p100":5,"c100":39,"f100":0.4}]}
-grams 為這個名稱常見一份的重量（名稱若寫了份量如「一碗」「兩顆」就照名稱估）；kcal100 為每 100 公克大卡；p100/c100/f100 為每 100 公克蛋白質、醣類、脂肪公克數；都是數字。
+grams 為這個名稱常見一份的重量（名稱若寫了份量如「一碗」「兩顆」就照名稱估）。
+份量可能寫成杯、毫升（ml、cc）、碗、顆等，請換算成實際公克：液體 1 ml 約 1 g；杯子容量含冰塊，正常冰時飲料約為容量的七成、少冰約八成五、去冰或熱飲以全量計；沒寫冰量的冷飲以正常冰計。
+甜度（無糖、一分糖、微糖＝三分、半糖＝五分、少糖＝七分、全糖）與加料（珍珠、椰果、奶蓋等）都要反映在每 100 公克的醣類與熱量；台灣手搖飲全糖約每 700 ml 杯加 50 g 糖，幾分糖就按比例。
+kcal100 為每 100 公克大卡；p100/c100/f100 為每 100 公克蛋白質、醣類、脂肪公克數；都是數字。
 食物：`;
 // 照片先縮到長邊 1024px 再送出，省流量也省費用
 function shrink(file){
