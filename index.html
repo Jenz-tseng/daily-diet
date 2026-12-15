@@ -205,11 +205,11 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .wk-info{grid-column:2/-1;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wk-info em{font-style:normal;font-family:var(--f-num)}
 .stepcard{background:var(--sunk);border-radius:12px;padding:10px 14px 12px;margin:-4px 0 14px}
-.track{position:relative;height:74px}
+.track{position:relative;height:92px}
 .trk-line{position:absolute;left:0;right:0;bottom:8px;height:6px;border-radius:99px;background:color-mix(in srgb,var(--fg) 10%,transparent)}
 .trk-fill{position:absolute;left:0;bottom:8px;height:6px;border-radius:99px;background:var(--accent);transition:width 1s ease}
 .trk-flag{position:absolute;right:-2px;bottom:12px;width:22px;height:34px}
-.runner{position:absolute;bottom:7px;width:62px;height:48px;transition:left 1s ease}
+.runner{position:absolute;bottom:6px;width:84px;height:66px;transition:left 1s ease}
 .runner svg{width:100%;height:100%;overflow:visible}
 .runner .lg{transform-box:view-box;animation:dswA var(--dur,.5s) ease-in-out infinite alternate}
 .runner .lg.f1{transform-origin:44px 39px}.runner .lg.f2{transform-origin:41px 39px;animation-name:dswB}
@@ -1020,7 +1020,7 @@ function stepNote(){
   const dur = (0.6-0.32*p).toFixed(2)+"s";
   $("stepCard").innerHTML = `<div class="track" role="img" aria-label="今日步數 ${st} 步，目標 ${STEP_GOAL} 步">
       <div class="trk-line"></div><div class="trk-fill" style="width:${stepP*100}%"></div>${FLAG}
-      <div class="runner ${cls}" style="left:calc((100% - 74px) * ${stepP});--dur:${dur}">${runnerSVG()}</div>
+      <div class="runner ${cls}" style="left:calc((100% - 96px) * ${stepP});--dur:${dur}">${runnerSVG()}</div>
     </div>
     <div class="stepinfo">${st
       ? `<span><b>${st.toLocaleString()}</b> 步</span><span>目標 ${STEP_GOAL.toLocaleString()}</span>
@@ -1028,7 +1028,7 @@ function stepNote(){
          <span>走路約消耗 ${r0(st*w*0.0005)} 大卡</span>`
       : `<span>今天還沒有步數。在上方「步數」填入，或用 iPhone 捷徑從健康 App 帶入。</span>`}</div>`;
   // 從上一次的位置跑到新位置
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{ const c=$("stepCard"); c.querySelector(".runner").style.left=`calc((100% - 74px) * ${p})`; c.querySelector(".trk-fill").style.width=`${p*100}%`; }));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ const c=$("stepCard"); c.querySelector(".runner").style.left=`calc((100% - 96px) * ${p})`; c.querySelector(".trk-fill").style.width=`${p*100}%`; }));
   stepP=p;
 }
 let sT; $("daySteps").addEventListener("input",()=>{ clearTimeout(sT); sT=setTimeout(()=>{ const v=num($("daySteps").value); state.day.steps=v==null?null:Math.max(0,Math.round(v)); saveDay(); stepNote(); },700); });
