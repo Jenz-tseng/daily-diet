@@ -907,6 +907,7 @@ async function cAddFood(){
     const unit = portion ? (g!=null?`${r0(grams)} g・自訂`:`${portion}（約 ${r0(grams)} g）`) : `約 ${r0(grams)} g`;
     addItem({name,unit,kcal:r0(k100*q),p:r1((num(x.p100)||0)*q),c:r1((num(x.c100)||0)*q),f:r1((num(x.f100)||0)*q)});
     cClear(); $("cManual").hidden=true;
+    toast(`已加入${MEALS[$("meal").value]}：${name} 約 ${r0(k100*q)} 大卡`+(res&&res.model?`（${res.model}）`:""));
   }catch(e){
     if(ctl!==cCtl||(e&&e.code==="cancelled")) return;
     toast(photoErr(e&&e.code));
