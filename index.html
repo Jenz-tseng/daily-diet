@@ -131,7 +131,12 @@ details p,details li{font-size:13px;color:var(--muted)}
 .mealbar .seg{flex:1 1 240px}
 .mealbar .seg button{padding:8px 6px}
 .mealbar .note button{font:inherit;border:0;background:none;color:var(--accent);cursor:pointer;padding:0;text-decoration:underline}
-.cfold{margin-top:14px}
+.cfold{margin-top:14px;padding:12px;border:1px dashed var(--accent);border-radius:10px;background:var(--accent-soft)}
+.cfold>summary{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;cursor:pointer}
+.cfold>summary::-webkit-details-marker{display:none}
+.cbtn{display:inline-flex;align-items:center;gap:6px;color:var(--accent-ink);background:var(--accent);font-weight:700;font-size:14px;padding:8px 14px;border-radius:8px}
+.cfold[open]>summary{margin-bottom:4px}
+.upbtn{gap:6px}
 .searchbox{margin-top:14px;display:flex;flex-direction:column;gap:0}
 .foods{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:190px;overflow-y:auto}
 .ffold{margin-top:10px}
@@ -395,7 +400,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
           </div>
           <div class="photo" id="photo" hidden>
             <div class="row">
-              <label class="ghost upbtn" for="pFile">食物照片計算</label>
+              <label class="ghost upbtn" for="pFile"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="13.5" r="3.6" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>食物照片計算</label>
               <input id="pFile" type="file" accept="image/*" class="vh">
               <input id="pHint" placeholder="補充說明（選填），例如：飯只吃一半、雞腿去皮" style="flex:1 1 200px;width:auto">
             </div>
@@ -423,7 +428,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
             </div>
           </div>
           <details class="cfold">
-            <summary>自訂食物（輸入名稱和份量，AI 自動計算）</summary>
+            <summary><span class="cbtn"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-width="2.2"/></svg>自訂食物</span><span class="note">輸入名稱和份量，AI 自動計算</span></summary>
             <div class="custom">
               <label class="nm">名稱<input id="cName" placeholder="例如：雞肉飯" enterkeyhint="next"></label>
               <label class="qt">份量<input id="cG" placeholder="例如：一碗、200g、1杯700ml 一分糖" enterkeyhint="done"></label>
