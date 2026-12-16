@@ -92,6 +92,7 @@ button.ghost{font:inherit;background:transparent;color:var(--accent);border:1px 
 .goalpick button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 .strategy{background:var(--accent-soft);border-radius:10px;padding:12px 14px;margin:0 0 16px}
 .strategy h3{margin:0 0 6px;font-size:15px}
+.strategy h3.ex{margin-top:12px;padding-top:10px;border-top:1px dashed color-mix(in srgb,var(--accent) 40%,transparent)}
 .strategy ul{margin:0;padding-left:1.2em;display:grid;gap:4px;font-size:14px}
 .macro3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 16px}
 .macro3 div{border-top:3px solid;padding-top:6px}
@@ -323,7 +324,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
               <option value="cut">減脂保肌（高蛋白，搭配重訓）</option>
               <option value="recomp">體態重組（減脂同時增肌）</option>
               <option value="keep">維持體重</option>
-              <option value="gain">增肌（每月約 +0.5–1 kg）</option>
+              <option value="gain">增肌並維持體態（小幅盈餘＋肌力訓練）</option>
             </select></label>
         </div>
         <div class="row" style="margin-top:14px">
@@ -341,7 +342,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
           <button type="button" data-v="cut">減脂保肌</button>
           <button type="button" data-v="recomp">體態重組</button>
           <button type="button" data-v="keep">維持</button>
-          <button type="button" data-v="gain">增肌</button>
+          <button type="button" data-v="gain">增肌並維持體態</button>
         </div>
         <p class="hint" id="planHint"></p>
         <div class="target" id="target"></div>
@@ -358,8 +359,8 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
             <li>體脂率：有實測值就用實測；有腰圍與頸圍就用美國海軍圍度公式；都沒有時用 Deurenberg 公式（由 BMI、年齡、性別推估，誤差較大）。</li>
             <li>體脂標準參考國健署：男 30 歲以下 14–20%、30 歲以上 17–23%；女 30 歲以下 17–24%、30 歲以上 20–27%。</li>
             <li>基礎代謝率用 Mifflin-St Jeor 公式；有體脂率時另以 Katch-McArdle 公式（依瘦體重）交叉比對。總消耗 = 基礎代謝 × 活動係數。</li>
-            <li>熱量目標：減重為總消耗 −500 大卡；減脂保肌 −20%；體態重組 −5%；增肌 +10%。減重類目標都不低於基礎代謝與女 1200／男 1500 大卡。</li>
-            <li>蛋白質：減重 1.4 g/kg、維持 1.1 g/kg、增肌 1.8 g/kg（肥胖者以調整體重計）；減脂保肌與體態重組依去脂體重 2.4／2.2 g/kg（至少 1.6 g/kg 體重），參考運動營養研究對訓練者的建議。脂肪佔 25–28%，其餘為醣類。</li>
+            <li>熱量目標：減重為總消耗 −500 大卡；減脂保肌 −20%；體態重組 −5%；增肌並維持體態 +5%。減重類目標都不低於基礎代謝與女 1200／男 1500 大卡。</li>
+            <li>蛋白質：減重 1.4 g/kg、維持 1.1 g/kg、增肌並維持體態 1.6 g/kg（肥胖者以調整體重計）；減脂保肌與體態重組依去脂體重 2.4／2.2 g/kg（至少 1.6 g/kg 體重），參考運動營養研究對訓練者的建議。脂肪佔 25–28%，其餘為醣類。</li>
             <li>六大類份數依國健署〈每日飲食指南〉各熱量級距。</li>
           </ul>
         </details>
@@ -559,12 +560,12 @@ function assess(p){
   const floor=Math.max(bmr, male?1500:1200);
   const g = GOALS[p.goal] ? p.goal : "lose";
   let target = g==="lose" ? Math.max(floor, tdee-500) : g==="cut" ? Math.max(floor, tdee*0.8)
-    : g==="recomp" ? Math.max(floor, tdee*0.95) : g==="gain" ? tdee*1.1 : tdee;
+    : g==="recomp" ? Math.max(floor, tdee*0.95) : g==="gain" ? tdee*1.05 : tdee;
   target = Math.round(target/50)*50;
   const adjW = bmi>=27 ? ideal+0.25*(w-ideal) : w;
-  // 蛋白質：一般減重 1.4、維持 1.1 g/kg；減脂保肌依去脂體重 2.4 g/kg、體態重組 2.2 g/kg；增肌 1.8 g/kg
+  // 蛋白質：一般減重 1.4、維持 1.1 g/kg；減脂保肌依去脂體重 2.4 g/kg、體態重組 2.2 g/kg；增肌並維持體態 1.6 g/kg
   const prot = g==="cut" ? Math.max(lbm*2.4, adjW*1.6) : g==="recomp" ? Math.max(lbm*2.2, adjW*1.6)
-    : adjW*({lose:1.4,keep:1.1,gain:1.8}[g]);
+    : adjW*({lose:1.4,keep:1.1,gain:1.6}[g]);
   const fat = target*GOALS[g].fatPct/9, carb = Math.max(0,(target-prot*4-fat*9)/4);
   return {bmi,bf,bfSrc,bfRange,ideal,lbm,bmr,bmrM,bmrK,tdee,target,prot,fat,carb,waist,male,h,w,a};
 }
@@ -578,10 +579,34 @@ const GOALS = {
   cut:   {name:"減脂保肌", desc:"熱量 −20%、高蛋白", ok:[0.7,1.08], fatPct:0.25},
   recomp:{name:"體態重組", desc:"接近維持、高蛋白", ok:[0.85,1.08], fatPct:0.25},
   keep:  {name:"維持體重", desc:"", ok:[0.85,1.1], fatPct:0.28},
-  gain:  {name:"增肌", desc:"熱量 +10%、每月約 +0.5–1 kg", ok:[0.9,1.15], fatPct:0.25},
+  gain:  {name:"增肌並維持體態", desc:"熱量 +5%、高蛋白、搭配肌力訓練", ok:[0.9,1.12], fatPct:0.27},
 };
 const goalOf = p => GOALS[p&&p.goal] ? p.goal : "lose";
 const okRange = () => GOALS[goalOf(state.profile)].ok;
+const EXERCISE = {
+  lose:[
+    "每天 7,000–10,000 步，或每週 150 分鐘快走、騎車等中等強度有氧。",
+    "每週 2 次全身肌力訓練（深蹲、伏地挺身、划船），減重時比較不會掉肌肉。",
+    "久坐每小時起來走動 3–5 分鐘。"],
+  cut:[
+    "每週 3–4 次重量訓練，重量盡量維持，不要因為吃少就減輕重量。",
+    "每天 8,000–10,000 步當作主要有氧，比長時間跑步更不影響肌肉。",
+    "訓練後 1–2 小時內吃一份蛋白質加澱粉。"],
+  recomp:[
+    "每週 3–4 次重量訓練，每週設法多做 1–2 下或加一點重量（漸進超負荷）。",
+    "每天 7,000–10,000 步。",
+    "睡滿 7–8 小時，肌肉是在休息時長的。"],
+  keep:[
+    "每週 150 分鐘中等強度有氧，加 2 次肌力訓練。",
+    "每天 7,000 步以上。"],
+  gain:[
+    "每週 2–3 次全身肌力訓練就夠，每次 45–60 分鐘，不需要天天練。",
+    "每次選 5–6 個大動作：深蹲或腿推、臀推、伏地挺身或胸推、划船或滑輪下拉、肩推、棒式。",
+    "每個動作 2–3 組、每組 8–12 下，最後 2 下要有點吃力；每 1–2 週增加一點重量或次數。",
+    "沒去健身房也可以用啞鈴、彈力帶或自身體重在家做。",
+    "有氧維持每天 7,000–10,000 步，幫助保持體態、不囤脂肪。",
+    "睡滿 7–8 小時，同一部位練完休息 48 小時再練。"],
+};
 function strategyHTML(g){
   const perMeal=r0(A.prot/4), port=Math.max(1,Math.round(A.prot/4/7));
   const tips = {
@@ -608,13 +633,14 @@ function strategyHTML(g){
       "每週量一次體重，連續兩週上升超過 1 kg 就減少點心或含糖飲料。",
       "每週 150 分鐘中等強度運動，加 2 次肌力訓練。"],
     gain:[
-      `熱量比總消耗多約 ${r0(A.target-A.tdee)} 大卡（約 10%），目標每月增加 0.5–1 kg，盈餘太多只會長脂肪。`,
-      `蛋白質 ${r0(A.prot)} g，分 4 次吃，每次約 ${perMeal} g（約 ${port} 份豆魚蛋肉）。`,
-      `醣類 ${r0(A.carb)} g 是訓練燃料：訓練前吃飯糰或香蕉，訓練後吃飯加蛋白質。`,
-      "吃不下就加餐：鮮奶、無糖優格、堅果、地瓜都是方便的熱量來源。",
-      "每週 3–4 次漸進式重量訓練；腰圍一個月增加超過 2 cm，就減少 100–200 大卡。"],
+      `熱量只比總消耗多約 ${r0(A.target-A.tdee)} 大卡（約 5%），足夠長肌肉又不容易囤脂肪；體重每月增加 0–0.5 kg 就好。`,
+      `蛋白質 ${r0(A.prot)} g（每公斤約 1.6 g），分 3–4 餐吃，每餐約 ${perMeal} g（約 ${port} 份豆魚蛋肉）。`,
+      "訓練日在練前 1–2 小時吃一點澱粉，練後吃一餐飯加蛋白質；休息日照常吃即可。",
+      "點心選高蛋白的：無糖優格、鮮奶、茶葉蛋、豆漿，少吃甜點和含糖飲料。",
+      "每週量一次體重和腰圍：腰圍一個月增加超過 1 cm，就減少 100–150 大卡。"],
   }[g];
-  return `<h3>${GOALS[g].name}的飲食策略</h3><ul>${tips.map(t=>`<li>${t}</li>`).join("")}</ul>`;
+  return `<h3>${GOALS[g].name}的飲食策略</h3><ul>${tips.map(t=>`<li>${t}</li>`).join("")}</ul>
+    <h3 class="ex">運動建議</h3><ul>${EXERCISE[g].map(t=>`<li>${t}</li>`).join("")}</ul>`;
 }
 
 // ---------- 儲存：Claude 帳號內的私人資料，無法使用時改存本機 ----------
