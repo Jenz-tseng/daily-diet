@@ -428,8 +428,20 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
               <label class="nm">名稱<input id="cName" placeholder="例如：雞肉飯" enterkeyhint="next"></label>
               <label class="qt">份量<input id="cG" placeholder="例如：一碗、200g、1杯700ml 一分糖" enterkeyhint="done"></label>
               <button class="primary" type="button" id="cAdd">加入</button>
-              <div class="searchbox">
-          <label style="display:flex">搜尋食物
+            </div>
+            <p class="note" id="cHint" style="margin:6px 0 0">份量可寫「一碗」「兩顆」、公克數，飲料可寫「1杯700ml 一分糖 少冰」；不填就用常見一份。加入後可在下方調整數量。</p>
+            <div class="cman" id="cManual" hidden>
+              <p class="note" style="margin:0 0 6px" id="cManNote">自己輸入熱量與營養（選填營養素）：</p>
+              <div class="custom c4">
+                <label>熱量<input id="cKcal" type="number" inputmode="decimal" placeholder="kcal"></label>
+                <label>蛋白質<input id="cP" type="number" inputmode="decimal" placeholder="g"></label>
+                <label>醣類<input id="cC" type="number" inputmode="decimal" placeholder="g"></label>
+                <label>脂肪<input id="cF" type="number" inputmode="decimal" placeholder="g"></label>
+              </div>
+            </div>
+          </details>
+          <div class="searchbox">
+            <label style="display:flex">搜尋食物
               <input id="q" type="search" placeholder="例如：便當、雞胸、豆漿"></label>
           <details class="fold ffold" id="foodFold">
             <summary>常用食物清單 <span class="note" id="foodSum">點開後點選即可加入</span></summary>
