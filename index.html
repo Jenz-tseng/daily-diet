@@ -87,6 +87,9 @@ button.ghost{font:inherit;background:transparent;color:var(--accent);border:1px 
 .target{display:flex;flex-wrap:wrap;gap:16px;align-items:baseline;margin:6px 0 10px}
 .target .big{font-family:var(--f-num);font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
 .target .big small{font-size:15px;color:var(--muted)}
+.goalpick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.goalpick button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:99px;padding:7px 14px;cursor:pointer;min-height:38px}
+.goalpick button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 .strategy{background:var(--accent-soft);border-radius:10px;padding:12px 14px;margin:0 0 16px}
 .strategy h3{margin:0 0 6px;font-size:15px}
 .strategy ul{margin:0;padding-left:1.2em;display:grid;gap:4px;font-size:14px}
@@ -321,6 +324,13 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
 
       <section class="card" id="plan">
         <h2><span class="step">STEP 2</span>每日飲食建議</h2>
+        <div class="goalpick" id="goalPick" role="group" aria-label="選擇目標">
+          <button type="button" data-v="lose">減重</button>
+          <button type="button" data-v="cut">減脂保肌</button>
+          <button type="button" data-v="recomp">體態重組</button>
+          <button type="button" data-v="keep">維持</button>
+          <button type="button" data-v="gain">增肌</button>
+        </div>
         <p class="hint" id="planHint"></p>
         <div class="target" id="target"></div>
         <div class="macro3" id="macros"></div>
@@ -701,6 +711,7 @@ function renderMetrics(){
 }
 
 function renderPlan(){
+  [...$("goalPick").children].forEach(b=>b.setAttribute("aria-pressed", b.dataset.v===goalOf(state.profile)));
   if(!A){ $("target").innerHTML=""; $("macros").innerHTML=""; $("servings").innerHTML=""; $("planHint").textContent=""; return; }
   const gk=goalOf(state.profile), goal=GOALS[gk].name, diff=r0(A.target-A.tdee);
   $("planHint").textContent=`基礎代謝 ${r0(A.bmr)} 大卡，加上活動量每日約消耗 ${r0(A.tdee)} 大卡。以「${goal}」為目標，建議每日攝取：`;
@@ -962,6 +973,12 @@ $("sexSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); if
   state.profile={...readForm(),sex:b.dataset.v}; fillFormKeepExample(); recalc(); markDirty(); });
 function fillFormKeepExample(){ [...$("sexSeg").children].forEach(b=>b.setAttribute("aria-pressed", b.dataset.v===state.profile.sex)); $("hipWrap").hidden=state.profile.sex!=="f"; }
 FIELDS.forEach(f=>$(f).addEventListener("input",()=>{ state.profile=readForm(); recalc(); markDirty(); }));
+$("goalPick").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b||b.dataset.v===goalOf(state.profile)) return;
+  $("goal").value=b.dataset.v; state.profile=readForm(); recalc();
+  if(state.isExample){ markDirty(); toast(`已切換為「${GOALS[b.dataset.v].name}」，填好身體資料後按「儲存我的資料」`); }
+  else { saveProfileData(state.profile); toast(`目標已改為「${GOALS[b.dataset.v].name}」`); }
+});
 function markDirty(){ $("profileState").textContent="有變更尚未儲存"; }
 $("saveProfile").addEventListener("click",async()=>{
   state.profile=readForm(); state.isExample=false; $("exampleNote").hidden=true;
