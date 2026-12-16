@@ -126,6 +126,13 @@ details p,details li{font-size:13px;color:var(--muted)}
 .bar .fill{height:100%;border-radius:4px}
 
 .add{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+.mealbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:4px}
+.mealbar .mb-l{font-size:13px;color:var(--muted)}
+.mealbar .seg{flex:1 1 240px}
+.mealbar .seg button{padding:8px 6px}
+.mealbar .note button{font:inherit;border:0;background:none;color:var(--accent);cursor:pointer;padding:0;text-decoration:underline}
+.cfold{margin-top:14px}
+.searchbox{margin-top:14px;display:flex;flex-direction:column;gap:0}
 .foods{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:190px;overflow-y:auto}
 .ffold{margin-top:10px}
 .chip{font:inherit;font-size:13px;background:var(--sunk);color:var(--fg);border:1px solid transparent;border-radius:99px;padding:4px 10px;cursor:pointer;text-align:left}
@@ -378,16 +385,14 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
         </div>
 
         <div class="add">
-          <div class="row">
-            <label style="flex:0 0 auto">餐別
-              <select id="meal"><option value="b">早餐</option><option value="l">午餐</option><option value="d">晚餐</option><option value="s">點心</option></select></label>
-            <label style="flex:1 1 180px">搜尋食物
-              <input id="q" type="search" placeholder="例如：便當、雞胸、豆漿"></label>
+          <div class="mealbar">
+            <span class="mb-l">加入到</span>
+            <div class="seg" id="mealSeg" role="group" aria-label="餐別">
+              <button type="button" data-v="b">早餐</button><button type="button" data-v="l">午餐</button><button type="button" data-v="d">晚餐</button><button type="button" data-v="s">點心</button>
+            </div>
+            <select id="meal" hidden aria-hidden="true"><option value="b">早餐</option><option value="l">午餐</option><option value="d">晚餐</option><option value="s">點心</option></select>
+            <span class="note" id="mealAuto"></span>
           </div>
-          <details class="fold ffold" id="foodFold">
-            <summary>常用食物清單 <span class="note" id="foodSum">點開後點選即可加入</span></summary>
-            <div class="foods" id="foods"></div>
-          </details>
           <div class="photo" id="photo" hidden>
             <div class="row">
               <label class="ghost upbtn" for="pFile">食物照片計算</label>
@@ -417,24 +422,20 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
               </div>
             </div>
           </div>
-          <details>
+          <details class="cfold">
             <summary>自訂食物（輸入名稱和份量，AI 自動計算）</summary>
             <div class="custom">
               <label class="nm">名稱<input id="cName" placeholder="例如：雞肉飯" enterkeyhint="next"></label>
               <label class="qt">份量<input id="cG" placeholder="例如：一碗、200g、1杯700ml 一分糖" enterkeyhint="done"></label>
               <button class="primary" type="button" id="cAdd">加入</button>
-            </div>
-            <p class="note" id="cHint" style="margin:6px 0 0">份量可寫「一碗」「兩顆」、公克數，飲料可寫「1杯700ml 一分糖 少冰」；不填就用常見一份。加入後可在下方調整數量。</p>
-            <div class="cman" id="cManual" hidden>
-              <p class="note" style="margin:0 0 6px" id="cManNote">自己輸入熱量與營養（選填營養素）：</p>
-              <div class="custom c4">
-                <label>熱量<input id="cKcal" type="number" inputmode="decimal" placeholder="kcal"></label>
-                <label>蛋白質<input id="cP" type="number" inputmode="decimal" placeholder="g"></label>
-                <label>醣類<input id="cC" type="number" inputmode="decimal" placeholder="g"></label>
-                <label>脂肪<input id="cF" type="number" inputmode="decimal" placeholder="g"></label>
-              </div>
-            </div>
+              <div class="searchbox">
+          <label style="display:flex">搜尋食物
+              <input id="q" type="search" placeholder="例如：便當、雞胸、豆漿"></label>
+          <details class="fold ffold" id="foodFold">
+            <summary>常用食物清單 <span class="note" id="foodSum">點開後點選即可加入</span></summary>
+            <div class="foods" id="foods"></div>
           </details>
+          </div>
         </div>
         <div id="meals"></div>
       </section>
@@ -1039,6 +1040,20 @@ async function cAddFood(){
 }
 $("cAdd").addEventListener("click",cAddFood);
 ["cName","cG"].forEach(id=>$(id).addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing){ e.preventDefault(); id==="cName"?$("cG").focus():cAddFood(); } }));
+// 餐別：依目前時間自動選擇；手動點選後就不再自動切換（按「恢復自動」或重新整理頁面可再自動）
+let mealManual=false;
+function mealByTime(d=new Date()){ const m=d.getHours()*60+d.getMinutes();
+  return m>=240&&m<630 ? "b" : m>=630&&m<840 ? "l" : m>=840&&m<1020 ? "s" : m>=1020&&m<1260 ? "d" : "s"; }
+function setMeal(v,manual){
+  $("meal").value=v; if(manual!=null) mealManual=manual;
+  [...$("mealSeg").children].forEach(b=>b.setAttribute("aria-pressed", b.dataset.v===v));
+  $("mealAuto").innerHTML = mealManual ? `已手動選擇・<button type="button" id="mealReset">恢復自動</button>` : "依目前時間自動選擇";
+}
+$("mealSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) setMeal(b.dataset.v,true); });
+$("mealAuto").addEventListener("click",e=>{ if(e.target.id==="mealReset") setMeal(mealByTime(),false); });
+setMeal(mealByTime(),false);
+setInterval(()=>{ if(!mealManual&&$("meal").value!==mealByTime()) setMeal(mealByTime()); },60000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&!mealManual) setMeal(mealByTime()); });
 function addItem(f){
   const meal=$("meal").value;
   state.day.items=[...state.day.items,{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),meal,qty:1,...f}];
