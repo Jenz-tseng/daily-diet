@@ -434,7 +434,6 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
                 <div id="pItems"></div>
                 <p class="note" id="pNote"></p>
                 <div class="row" id="pActions" hidden>
-                  <button class="ghost" type="button" id="pMore">＋ 新增品項</button>
                   <button class="ghost" type="button" id="pRecalc" hidden>重新計算</button>
                   <button class="primary" type="button" id="pAdd">加入勾選的食物</button>
                   <button class="ghost" type="button" id="pCancel">取消</button></div>
@@ -1272,7 +1271,7 @@ function pRow(it,i){
     <small class="pm">${pNote(it,i)}</small>`;
 }
 function pNote(it,i){
-  if(it.stale) return "改了品項，按「重新計算」更新營養，或直接填熱量";
+  if(it.stale) return "改了品項，按「重新計算」更新營養";
   const m=`P ${r1(per(it,"p100"))} / C ${r1(per(it,"c100"))} / F ${r1(per(it,"f100"))} g`;
   return it.manual ? `${m}・<b class="pman">熱量已手動調整</b>${it.base?` <button type="button" class="linkbtn" data-reset="${i}">還原 AI 估算</button>`:""}`
                    : `${m}・每100g ${r0(it.k100)} kcal`;
@@ -1318,8 +1317,6 @@ $("pItems").addEventListener("click",e=>{
   const i=+b.dataset.reset, it=pFound[i]; if(!it.base) return;
   Object.assign(it,it.base); it.manual=false; it.base=null; pUpdateRow(i);
 });
-$("pMore").addEventListener("click",()=>{
-  pFound.push({name:"",orig:"",grams:100,k100:0,p100:0,c100:0,f100:0,on:true,stale:true});
   pShowItems(); $("pActions").hidden=false;
   const ins=$("pItems").querySelectorAll(".pname"); ins[ins.length-1].focus();
 });
