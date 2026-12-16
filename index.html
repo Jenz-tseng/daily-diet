@@ -1317,9 +1317,6 @@ $("pItems").addEventListener("click",e=>{
   const i=+b.dataset.reset, it=pFound[i]; if(!it.base) return;
   Object.assign(it,it.base); it.manual=false; it.base=null; pUpdateRow(i);
 });
-  pShowItems(); $("pActions").hidden=false;
-  const ins=$("pItems").querySelectorAll(".pname"); ins[ins.length-1].focus();
-});
 $("pRecalc").addEventListener("click",async()=>{
   const idx=pFound.map((x,i)=>i).filter(i=>pFound[i].stale&&pFound[i].name.trim());
   if(!idx.length){ toast("請先填寫品項名稱"); return; }
