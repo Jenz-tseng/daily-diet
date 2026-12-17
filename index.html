@@ -210,6 +210,16 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .qty span{font-family:var(--f-num);min-width:34px;text-align:center;font-size:13px}
 .del{color:var(--bad)}
 .item .kc{font-family:var(--f-num);min-width:56px;text-align:right}
+.item{grid-template-columns:minmax(0,1fr) auto auto auto auto}
+.edit{font:inherit;width:26px;height:26px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer;padding:0;display:grid;place-items:center}
+.edit[aria-expanded=true]{background:var(--accent-soft);color:var(--accent-ink);border-color:var(--accent)}
+.iedit{grid-column:1/-1;background:var(--sunk);border-radius:10px;padding:10px;display:grid;gap:8px}
+.iedit .ig{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.iedit label{font-size:12px;color:var(--muted);display:grid;gap:2px}
+.iedit input[type=number]{width:100%;min-width:0;font-size:16px}
+.iedit .rem{display:flex;gap:6px;align-items:flex-start;font-size:13px;color:var(--fg)}
+.iedit .rem input{margin-top:3px}
+.chip.mine{background:#fff6dc;border-color:#f5b82e}
 .empty{color:var(--muted);font-size:13px;padding:6px 0}
 
 .hist svg{width:100%;height:auto;display:block}
@@ -824,7 +834,8 @@ function renderLog(){
         <div class="nm">${esc(i.name)}<small>${esc(i.unit||"")} · P ${r1(i.p*i.qty)} / C ${r1(i.c*i.qty)} / F ${r1(i.f*i.qty)} g</small></div>
         <div class="qty"><button type="button" data-act="dec" aria-label="減少份量">−</button><span>×${i.qty}</span><button type="button" data-act="inc" aria-label="增加份量">+</button></div>
         <div class="kc">${r0(i.kcal*i.qty)}</div>
-        <button class="del" type="button" data-act="del" aria-label="刪除">×</button></div>`).join("")
+        <button class="edit" type="button" data-act="edit" aria-label="修改熱量與營養" aria-expanded="${i.id===editId}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg></button>
+        <button class="del" type="button" data-act="del" aria-label="刪除">×</button>${i.id===editId?editHTML(i):""}</div>`).join("")
       : `<div class="empty">還沒有紀錄，從上方常用食物清單或自訂食物加入${name}。</div>`}</div>`;
   }).join("");
 }
@@ -832,8 +843,9 @@ function renderLog(){
 function renderFoods(){
   const q=$("q").value.trim();
   const list=FOODS.filter(f=>!q||f.name.includes(q)||f.cat.includes(q));
-  $("foodSum").textContent = q ? `找到 ${list.length} 項` : "點開後點選即可加入";
-  $("foods").innerHTML = list.length ? list.map(f=>`<button type="button" class="chip" data-i="${FOODS.indexOf(f)}">${esc(f.name)} ${esc(f.unit)}<em>${f.kcal}</em></button>`).join("")
+  const mine=Object.entries(myFoods()).filter(([k,f])=>!q||f.name.includes(q));
+  $("foodSum").textContent = q ? `找到 ${list.length+mine.length} 項` : "點開後點選即可加入";
+  $("foods").innerHTML = (list.length||mine.length) ? mine.map(([k,f])=>`<button type="button" class="chip mine" data-my="${esc(k)}">★ ${esc(f.name)} ${esc(f.portion||"一份")}<em>${f.kcal}</em></button>`).join("")+list.map(f=>`<button type="button" class="chip" data-i="${FOODS.indexOf(f)}">${esc(f.name)} ${esc(f.unit)}<em>${f.kcal}</em></button>`).join("")
     : `<span class="note">找不到「${esc(q)}」，可以用下方自訂食物加入。</span>`;
 }
 
@@ -1048,6 +1060,7 @@ $("saveProfile").addEventListener("click",async()=>{
 
 $("q").addEventListener("input",()=>{ renderFoods(); if($("q").value.trim()) $("foodFold").open=true; });
 $("foods").addEventListener("click",e=>{ const c=e.target.closest(".chip"); if(!c) return;
+  if(c.dataset.my!=null){ const m=myFoods()[c.dataset.my]; if(m) addItem({name:m.name,unit:m.unit,kcal:m.kcal,p:m.p,c:m.c,f:m.f,custom:true,portion:m.portion}); return; }
   const f=FOODS[+c.dataset.i]; addItem({name:f.name,unit:f.unit,kcal:f.kcal,p:f.p,c:f.c,f:f.f}); });
 // 自訂食物：只填名稱與份量，由 AI 估算熱量與營養；沒有 AI 或 AI 失敗時才顯示手動欄位
 let cCtl=null;
@@ -1072,6 +1085,11 @@ async function cAddFood(){
     addItem({name,unit:portion?`${portion}・自訂`:"自訂",kcal:kc,p:num($("cP").value)||0,c:num($("cC").value)||0,f:num($("cF").value)||0});
     cClear(); if(engine) $("cManual").hidden=true; return;
   }
+  const mine=myFoods()[myKey(name)];
+  if(mine&&(!portion||portion===mine.portion)){
+    addItem({name:mine.name,unit:mine.unit,kcal:mine.kcal,p:mine.p,c:mine.c,f:mine.f,custom:true,portion:mine.portion});
+    cClear(); toast(`用你記住的數值：${mine.name} ${mine.kcal} 大卡`,3000); return;
+  }
   if(!engine){ cManualShow("這裡無法使用 AI 計算，請自己輸入熱量："); $("cKcal").focus(); return; }
   if(engine==="proxy"&&!local.get("pwd")){ $("aiCfg").open=true; $("photo").scrollIntoView({block:"center"}); toast("請先輸入使用密碼"); return; }
   if(cCtl) cCtl.abort();
@@ -1089,9 +1107,9 @@ async function cAddFood(){
     if(g!=null&&grams>0&&Math.abs(grams-g)>1){ const q=g/grams; T={k:T.k*q,p:T.p*q,c:T.c*q,f:T.f*q}; grams=g; }
     const gtxt = grams>0 ? `約 ${r0(grams)} g` : "";
     const unit = g!=null ? `${r0(g)} g・自訂` : [portion||"一份", gtxt].filter(Boolean).join("・");
-    addItem({name,unit,kcal:r0(T.k),p:r1(T.p),c:r1(T.c),f:r1(T.f)});
+    addItem({name,unit,kcal:r0(T.k),p:r1(T.p),c:r1(T.c),f:r1(T.f),custom:true,portion});
     cClear(); $("cManual").hidden=true;
-    toast(`已加入${MEALS[$("meal").value]}：${name} ${r0(T.k)} 大卡`+(x.basis?`。${String(x.basis).slice(0,60)}`:""), x.basis?4000:1800);
+    toast(`已加入${MEALS[$("meal").value]}：${name} ${r0(T.k)} 大卡`+(x.basis?`。${String(x.basis).slice(0,60)}`:"")+"。數字不對可按紀錄旁的筆修改", 4500);
   }catch(e){
     if(ctl!==cCtl||(e&&e.code==="cancelled")) return;
     toast(photoErr(e&&e.code));
@@ -1114,6 +1132,39 @@ $("mealAuto").addEventListener("click",e=>{ if(e.target.id==="mealReset") setMea
 setMeal(mealByTime(),false);
 setInterval(()=>{ if(!mealManual&&$("meal").value!==mealByTime()) setMeal(mealByTime()); },60000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&!mealManual) setMeal(mealByTime()); });
+// 修改已記錄的品項（數值為一份，×份數另計），並可記住成「我的食物」，下次輸入同名食物直接用
+let editId=null;
+const myFoods=()=>local.get("myfoods")||{};
+const myKey=n=>String(n).trim().replace(/\s+/g,"").toLowerCase();
+function editHTML(i){
+  const mine=!!myFoods()[myKey(i.name)];
+  return `<div class="iedit">
+    <div class="ig">
+      <label>熱量 kcal<input type="number" inputmode="decimal" min="0" data-e="kcal" value="${r0(i.kcal)}"></label>
+      <label>蛋白質 g<input type="number" inputmode="decimal" min="0" data-e="p" value="${r1(i.p)}"></label>
+      <label>醣類 g<input type="number" inputmode="decimal" min="0" data-e="c" value="${r1(i.c)}"></label>
+      <label>脂肪 g<input type="number" inputmode="decimal" min="0" data-e="f" value="${r1(i.f)}"></label>
+    </div>
+    <label class="rem"><input type="checkbox" data-e="rem" ${mine||i.custom?"checked":""}>記住這組數值，下次在自訂食物輸入「${esc(i.name)}」直接使用，不再問 AI</label>
+    <div class="row"><button class="primary" type="button" data-act="esave">儲存</button><button class="ghost" type="button" data-act="ecancel">取消</button>${i.qty!==1?`<span class="note">以上是一份的數值，目前 ×${i.qty}</span>`:""}</div>
+  </div>`;
+}
+function editSave(id,box){
+  const v=k=>num(box.querySelector(`[data-e="${k}"]`).value);
+  if(v("kcal")==null){ toast("請填熱量"); return; }
+  const rem=box.querySelector('[data-e="rem"]').checked;
+  state.day.items=state.day.items.map(i=>{
+    if(i.id!==id) return i;
+    const n={...i,kcal:r0(v("kcal")),p:r1(v("p")||0),c:r1(v("c")||0),f:r1(v("f")||0),unit:String(i.unit||"").replace(/・照片估算|・自訂$/,"")+"・已修改"};
+    const all=myFoods(), k=myKey(i.name);
+    if(rem){ all[k]={name:i.name,portion:i.portion||"",unit:(i.portion||"一份")+"・我的食物",kcal:n.kcal,p:n.p,c:n.c,f:n.f}; }
+    else delete all[k];
+    local.set("myfoods",all);
+    return n;
+  });
+  editId=null; renderLog(); saveDay(); renderFoods();
+  toast(rem?"已修改並記住，下次輸入同名食物會直接使用":"已修改");
+}
 function addItem(f){
   const meal=$("meal").value;
   state.day.items=[...state.day.items,{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),meal,qty:1,...f}];
@@ -1122,6 +1173,9 @@ function addItem(f){
 $("meals").addEventListener("click",e=>{
   const b=e.target.closest("button[data-act]"); if(!b) return;
   const id=b.closest(".item").dataset.id, act=b.dataset.act;
+  if(act==="edit"){ editId=editId===id?null:id; renderLog(); if(editId){ const inp=document.querySelector(`.item[data-id="${id}"] [data-e="kcal"]`); if(inp) inp.focus(); } return; }
+  if(act==="ecancel"){ editId=null; renderLog(); return; }
+  if(act==="esave"){ editSave(id,b.closest(".iedit")); return; }
   state.day.items = state.day.items.flatMap(i=>{
     if(i.id!==id) return [i];
     if(act==="del") return [];
