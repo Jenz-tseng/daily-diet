@@ -546,7 +546,7 @@ const num = v => { const n = parseFloat(v); return isFinite(n) ? n : null; };
 const r0 = n => Math.round(n), r1 = n => Math.round(n*10)/10;
 const todayStr = () => new Date().toLocaleDateString("sv-SE");
 const shift = (d,n) => { const t = new Date(d+"T12:00:00"); t.setDate(t.getDate()+n); return t.toLocaleDateString("sv-SE"); };
-let toastT; function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),1800); }
+let toastT; function toast(msg,ms=1800){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),ms); }
 const esc = s => String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 // ---------- 計算 ----------
@@ -1078,17 +1078,20 @@ async function cAddFood(){
   const ctl=cCtl=new AbortController(), btn=$("cAdd");
   btn.disabled=true; btn.textContent="計算中…";
   try{
-    const label = portion&&g==null ? `${name}（份量：${portion}）` : name;
-    const res=await analyze({names:[label]},ctl.signal);
+    const res=await analyze({food:{name,portion}},ctl.signal);
     if(ctl!==cCtl) return;
-    const x=itemsOf(res)[0];
-    const k100=x&&num(x.kcal100);
-    if(k100==null||k100<0) throw {code:"invalid_json"};
-    const grams = g!=null ? g : (num(x.grams)||100), q=grams/100;
-    const unit = portion ? (g!=null?`${r0(grams)} g・自訂`:`${portion}（約 ${r0(grams)} g）`) : `約 ${r0(grams)} g`;
-    addItem({name,unit,kcal:r0(k100*q),p:r1((num(x.p100)||0)*q),c:r1((num(x.c100)||0)*q),f:r1((num(x.f100)||0)*q)});
+    const x=itemsOf(res)[0]||{};
+    let grams=num(x.grams), T;
+    if(num(x.kcal)!=null) T={k:num(x.kcal),p:num(x.p)||0,c:num(x.c)||0,f:num(x.f)||0};
+    else if(num(x.kcal100)!=null){ const q=(grams||100)/100; T={k:x.kcal100*q,p:(num(x.p100)||0)*q,c:(num(x.c100)||0)*q,f:(num(x.f100)||0)*q}; }
+    if(!T||T.k<0) throw {code:"invalid_json"};
+    // 份量填的是公克數時，以使用者寫的克數為準
+    if(g!=null&&grams>0&&Math.abs(grams-g)>1){ const q=g/grams; T={k:T.k*q,p:T.p*q,c:T.c*q,f:T.f*q}; grams=g; }
+    const gtxt = grams>0 ? `約 ${r0(grams)} g` : "";
+    const unit = g!=null ? `${r0(g)} g・自訂` : [portion||"一份", gtxt].filter(Boolean).join("・");
+    addItem({name,unit,kcal:r0(T.k),p:r1(T.p),c:r1(T.c),f:r1(T.f)});
     cClear(); $("cManual").hidden=true;
-    toast(`已加入${MEALS[$("meal").value]}：${name} 約 ${r0(k100*q)} 大卡`+(res&&res.model?`（${res.model}）`:""));
+    toast(`已加入${MEALS[$("meal").value]}：${name} ${r0(T.k)} 大卡`+(x.basis?`。${String(x.basis).slice(0,60)}`:""), x.basis?4000:1800);
   }catch(e){
     if(ctl!==cCtl||(e&&e.code==="cancelled")) return;
     toast(photoErr(e&&e.code));
@@ -1249,6 +1252,18 @@ grams 為這個名稱常見一份的重量（名稱若寫了份量如「一碗�
 甜度（無糖、一分糖、微糖＝三分、半糖＝五分、少糖＝七分、全糖）與加料（珍珠、椰果、奶蓋等）都要反映在每 100 公克的醣類與熱量；台灣手搖飲全糖約每 700 ml 杯加 50 g 糖，幾分糖就按比例。
 kcal100 為每 100 公克大卡；p100/c100/f100 為每 100 公克蛋白質、醣類、脂肪公克數；都是數字。
 食物：`;
+// 自訂食物：直接估「這一整份」的總熱量與營養（不拆成克數 × 每 100 公克，避免兩個估計相乘後一起偏低）
+const CUSTOM_PROMPT = `你是台灣的營養師。使用者要記錄一樣自己輸入的食物，請估計「這一整份」實際吃下的熱量與營養。
+依下列順序判斷：
+1. 名稱有品牌，或是市售包裝商品（便利商店商品、連鎖店餐點、滴雞精、雞精、蛋白飲、優格、餅乾、泡麵等），就用該商品包裝上的營養標示或官方公布的數值，不要用同類食物的平均值代替；份量沒寫時以一個包裝（一包、一瓶、一盒、一份套餐）計。
+2. 外食與小吃（便當、飯、麵、炸物、滷味、早餐店等）用台灣外食的一般份量與用油量估，不要用自己煮或清淡做法的資料；份量沒寫時以店家一般的一份計，例如一碗白飯約 200–250 g、一個便當約 700–900 大卡。
+3. 飲料的份量可能寫成杯、毫升（ml、cc）：液體 1 ml 約 1 g；杯子容量含冰塊，正常冰時飲料約為容量的七成、少冰約八成五、去冰或熱飲以全量計；沒寫冰量的冷飲以正常冰計。甜度（無糖、一分糖、微糖＝三分、半糖＝五分、少糖＝七分、全糖）與加料（珍珠、椰果、奶蓋等）都要算進去；台灣手搖飲全糖約每 700 ml 杯加 50 g 糖，幾分糖就按比例。
+4. 份量寫了公克、毫升就照寫的量；寫了半份、兩碗、3 顆等就照比例。
+5. 最後檢查：蛋白質×4＋醣類×4＋脂肪×9 要接近熱量（相差約 15% 以內），不符就修正。照實際情況估，不要刻意保守。
+只回覆 JSON，不要其他文字：
+{"name":"雞肉飯","grams":250,"kcal":430,"p":17,"c":66,"f":10,"basis":"一句話說明依據，例如：依包裝標示每包 42 ml"}
+grams 為這一份的公克數；kcal、p、c、f 為這一整份的熱量（大卡）與蛋白質、醣類、脂肪（公克）；都是數字。
+食物：`;
 // 照片先縮到長邊 1600px 再送出：營養標示的小字還讀得到，也不會太大
 function shrink(file){
   return new Promise((res,rej)=>{
@@ -1262,11 +1277,12 @@ function shrink(file){
 // req 為 {file, hint} 照片辨識，或 {names} 依品項名稱重新估計每 100 公克營養
 async function analyze(req,signal){
   if(engine==="claude"){
+    if(req.food) return sampleFn.json(CUSTOM_PROMPT+JSON.stringify({name:req.food.name,portion:req.food.portion||"沒寫（以一般一份計）"}),{signal});
     if(req.names) return sampleFn.json(RECALC_PROMPT+JSON.stringify(req.names),{signal});
     return sampleFn.json(PHOTO_PROMPT+(req.hint?`\n使用者補充：${req.hint}`:""),{images:req.file,signal});
   }
   const pwd=local.get("pwd"); if(!pwd) throw {code:"no_pwd"};
-  const payload = req.names ? {names:req.names} : {image:await shrink(req.file),hint:req.hint};
+  const payload = req.food ? {food:req.food} : req.names ? {names:req.names} : {image:await shrink(req.file),hint:req.hint};
   let r;
   try{
     r=await fetch(PROXY_URL,{method:"POST",signal,

@@ -36,6 +36,19 @@ grams 為這個名稱常見一份的重量（名稱若寫了份量如「一碗�
 kcal100 為每 100 公克大卡；p100/c100/f100 為每 100 公克蛋白質、醣類、脂肪公克數；都是數字。
 食物：`;
 
+// 自訂食物：直接估「這一整份」的總熱量與營養（不拆成克數 × 每 100 公克，避免兩個估計相乘後一起偏低）
+const CUSTOM_PROMPT = `你是台灣的營養師。使用者要記錄一樣自己輸入的食物，請估計「這一整份」實際吃下的熱量與營養。
+依下列順序判斷：
+1. 名稱有品牌，或是市售包裝商品（便利商店商品、連鎖店餐點、滴雞精、雞精、蛋白飲、優格、餅乾、泡麵等），就用該商品包裝上的營養標示或官方公布的數值，不要用同類食物的平均值代替；份量沒寫時以一個包裝（一包、一瓶、一盒、一份套餐）計。
+2. 外食與小吃（便當、飯、麵、炸物、滷味、早餐店等）用台灣外食的一般份量與用油量估，不要用自己煮或清淡做法的資料；份量沒寫時以店家一般的一份計，例如一碗白飯約 200–250 g、一個便當約 700–900 大卡。
+3. 飲料的份量可能寫成杯、毫升（ml、cc）：液體 1 ml 約 1 g；杯子容量含冰塊，正常冰時飲料約為容量的七成、少冰約八成五、去冰或熱飲以全量計；沒寫冰量的冷飲以正常冰計。甜度（無糖、一分糖、微糖＝三分、半糖＝五分、少糖＝七分、全糖）與加料（珍珠、椰果、奶蓋等）都要算進去；台灣手搖飲全糖約每 700 ml 杯加 50 g 糖，幾分糖就按比例。
+4. 份量寫了公克、毫升就照寫的量；寫了半份、兩碗、3 顆等就照比例。
+5. 最後檢查：蛋白質×4＋醣類×4＋脂肪×9 要接近熱量（相差約 15% 以內），不符就修正。照實際情況估，不要刻意保守。
+只回覆 JSON，不要其他文字：
+{"name":"雞肉飯","grams":250,"kcal":430,"p":17,"c":66,"f":10,"basis":"一句話說明依據，例如：依包裝標示每包 42 ml"}
+grams 為這一份的公克數；kcal、p、c、f 為這一整份的熱量（大卡）與蛋白質、醣類、脂肪（公克）；都是數字。
+食物：`;
+
 function cors(origin) {
   const allow = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
   return {
@@ -76,8 +89,13 @@ export default {
 
     let body;
     try { body = await request.json(); } catch { return json({ error: "bad_request" }, 400, origin); }
-    let prompt, image = null;
-    if (Array.isArray(body && body.names)) {
+    let prompt, image = null, effort = env.REASONING_EFFORT || "low";
+    if (body && body.food && typeof body.food === "object") {
+      const name = String(body.food.name || "").slice(0, 60).trim(), portion = String(body.food.portion || "").slice(0, 60).trim();
+      if (!name) return json({ error: "bad_request" }, 400, origin);
+      prompt = CUSTOM_PROMPT + JSON.stringify({ name, portion: portion || "沒寫（以一般一份計）" });
+      effort = env.CUSTOM_EFFORT || "medium"; // 只有文字、很便宜，多想一點換準確度
+    } else if (Array.isArray(body && body.names)) {
       const names = body.names.slice(0, 20).map(n => String(n).slice(0, 40).trim()).filter(Boolean);
       if (!names.length) return json({ error: "bad_request" }, 400, origin);
       prompt = RECALC_PROMPT + JSON.stringify(names);
@@ -91,7 +109,7 @@ export default {
     }
 
     const model = env.MODEL || DEFAULT_MODEL;
-    let res = await callResponses(env, model, prompt, image);
+    let res = await callResponses(env, model, prompt, image, effort);
     let out = res.status ? null : normalize(res.text);
     if (!out && res.status !== 429 && model !== FALLBACK_MODEL) {
       console.error("primary model failed", model, res.status || "bad_json", res.detail || String(res.text).slice(0, 300));
@@ -105,7 +123,7 @@ export default {
 };
 
 // 新版 Responses API（gpt-6 系列）
-async function callResponses(env, model, prompt, image) {
+async function callResponses(env, model, prompt, image, effort) {
   const content = [{ type: "input_text", text: prompt }];
   if (image) content.push({ type: "input_image", image_url: image, detail: "high" });
   const r = await fetch("https://api.openai.com/v1/responses", {
@@ -115,7 +133,7 @@ async function callResponses(env, model, prompt, image) {
       model,
       input: [{ role: "user", content }],
       text: { format: { type: "json_object" } },
-      reasoning: { effort: env.REASONING_EFFORT || "low" },
+      reasoning: { effort: effort || env.REASONING_EFFORT || "low" },
       max_output_tokens: 4000,
     }),
   });
@@ -149,7 +167,7 @@ function normalize(text) {
   try { v = JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")); } catch { return null; }
   if (Array.isArray(v)) return { items: v };
   if (v && Array.isArray(v.items)) return v;
-  if (v && v.kcal100 != null) return { items: [v] };
+  if (v && (v.kcal100 != null || v.kcal != null)) return { items: [v] };
   const arr = v && typeof v === "object" && Object.values(v).find(Array.isArray);
   return arr ? { ...v, items: arr } : null;
 }
