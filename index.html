@@ -416,7 +416,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
             <div class="row">
               <label class="ghost upbtn" for="pFile"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="13.5" r="3.6" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>食物照片計算</label>
               <input id="pFile" type="file" accept="image/*" class="vh">
-              <input id="pHint" placeholder="補充說明（選填），例如：飯只吃一半、雞腿去皮" style="flex:1 1 200px;width:auto">
+              <input id="pHint" placeholder="吃了多少（選填）：飯只吃一半、營養標示吃了半包" style="flex:1 1 200px;width:auto">
             </div>
             <details id="aiCfg" hidden>
               <summary id="aiCfgSum">輸入使用密碼（拍照辨識需要）</summary>
@@ -1222,8 +1222,22 @@ async function initPhoto(){
   }catch(e){}
 }
 // 與 worker/worker.js 的提示相同；在 Claude 裡開啟時由頁面直接送出
-const PHOTO_PROMPT = `你是台灣的營養師。附上的照片是一餐食物。請辨識照片中每一樣食物，估計實際重量（公克），以及該食物以照片中烹調方式的每 100 公克營養。
-若有醬汁、勾芡、油炸，要算進每 100 公克的數值。若照片不是食物，items 回傳空陣列。
+const PHOTO_PROMPT = `你是台灣的營養師。附上的照片可能是一餐食物，也可能是包裝上的「營養標示」表格（或同時拍到包裝和標示）。
+
+【照片是營養標示時】
+直接讀出表格上的文字和數字，不要用估的：
+- 優先用「每 100 公克」或「每 100 毫升」那一欄當作每 100 公克的數值（毫升視同公克）。
+- 只有「每份」時，用每份數值 ÷ 每份公克數 × 100 換算；只有「每日參考值百分比」時，依台灣每日參考值換算（熱量 2000 大卡、蛋白質 60 g、碳水化合物 300 g、脂肪 60 g）。
+- 醣類用「碳水化合物」，不是「糖」。
+- name 用包裝上看得到的品名，看不到就寫「營養標示食品」。
+- grams 是使用者實際吃下的量：依「使用者補充」換算，例如「吃半包」＝本包裝份數 × 每份公克數 ÷ 2、「吃 2 份」＝每份公克數 × 2、「喝 300ml」＝300。沒有補充份量時，用整包（每份公克數 × 本包裝份數）；連這也讀不到就用一份。
+- 加上 "label":true；note 寫出你讀到的每份公克數、本包裝份數，以及怎麼換算出 grams。
+- 字看不清楚的欄位，在 note 說明哪個數字是推估的。
+
+【照片是一餐食物時】
+辨識照片中每一樣食物，估計實際重量（公克），以及該食物以照片中烹調方式的每 100 公克營養。若有醬汁、勾芡、油炸，要算進每 100 公克的數值。使用者補充了份量（例如「飯只吃一半」）就照補充調整 grams。
+
+若照片既不是食物也不是營養標示，items 回傳空陣列。
 只回覆 JSON，格式如下，不要其他文字：
 {"items":[{"name":"白飯","grams":160,"kcal100":175,"p100":5,"c100":39,"f100":0.4}],"note":"一句話說明估計的不確定處"}
 grams 為公克；kcal100 為每 100 公克大卡；p100/c100/f100 為每 100 公克蛋白質、醣類、脂肪公克數；都是數字。`;
@@ -1235,11 +1249,11 @@ grams 為這個名稱常見一份的重量（名稱若寫了份量如「一碗�
 甜度（無糖、一分糖、微糖＝三分、半糖＝五分、少糖＝七分、全糖）與加料（珍珠、椰果、奶蓋等）都要反映在每 100 公克的醣類與熱量；台灣手搖飲全糖約每 700 ml 杯加 50 g 糖，幾分糖就按比例。
 kcal100 為每 100 公克大卡；p100/c100/f100 為每 100 公克蛋白質、醣類、脂肪公克數；都是數字。
 食物：`;
-// 照片先縮到長邊 1024px 再送出，省流量也省費用
+// 照片先縮到長邊 1600px 再送出：營養標示的小字還讀得到，也不會太大
 function shrink(file){
   return new Promise((res,rej)=>{
     const img=new Image(), url=URL.createObjectURL(file);
-    img.onload=()=>{ const s=Math.min(1,1024/Math.max(img.width,img.height)), c=document.createElement("canvas");
+    img.onload=()=>{ const s=Math.min(1,1600/Math.max(img.width,img.height)), c=document.createElement("canvas");
       c.width=Math.round(img.width*s); c.height=Math.round(img.height*s);
       c.getContext("2d").drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg",0.85)); };
     img.onerror=()=>rej({code:"image_rejected"}); img.src=url;
@@ -1369,9 +1383,9 @@ async function analyzePhoto(file){
     const res=await analyze({file,hint},ctl.signal);
     if(ctl!==pCtl) return;
     pFound=(Array.isArray(res&&res.items)?res.items:[]).filter(x=>x&&x.name).map(x=>({name:String(x.name),orig:String(x.name),
-      grams:Math.max(0,+x.grams||0),k100:+x.kcal100||0,p100:+x.p100||0,c100:+x.c100||0,f100:+x.f100||0,on:true,stale:false}));
+      label:!!x.label,grams:Math.max(0,+x.grams||0),k100:+x.kcal100||0,p100:+x.p100||0,c100:+x.c100||0,f100:+x.f100||0,on:true,stale:false}));
     $("pStop").hidden=true;
-    if(!pFound.length){ $("pStatus").textContent="照片中沒有辨識到食物"; $("pNote").textContent="換一張清楚一點、從上方拍的照片再試，或按「新增品項」自己輸入。"; $("pActions").hidden=false; pShowItems(); return; }
+    if(!pFound.length){ $("pStatus").textContent="照片中沒有辨識到食物"; $("pNote").textContent="換一張清楚一點的照片再試（營養標示請拍正、對焦在表格），或用「自訂食物」自己輸入。"; $("pActions").hidden=false; pShowItems(); return; }
     $("pNote").textContent=(res.note?res.note+" ":"")+"可以修改克數；品項認錯就改名稱，再按「重新計算」。"+(res.model?`（辨識模型：${esc(res.model)}）`:"");
     pShowItems(); $("pActions").hidden=false;
   }catch(e){
@@ -1389,7 +1403,7 @@ $("pCancel").addEventListener("click",pReset);
 $("pAdd").addEventListener("click",()=>{
   const meal=$("meal").value;
   const add=pFound.filter(it=>it.on&&!it.stale&&it.name.trim()).map((it,i)=>({id:Date.now().toString(36)+i+Math.random().toString(36).slice(2,5),
-    meal,qty:1,name:it.name.trim(),unit:`${r0(it.grams)} g・照片估算`,
+    meal,qty:1,name:it.name.trim(),unit:`${r0(it.grams)} g・${it.label?"營養標示":"照片估算"}`,
     kcal:r0(per(it,"k100")),p:r1(per(it,"p100")),c:r1(per(it,"c100")),f:r1(per(it,"f100"))}));
   if(!add.length){ toast("請至少勾選一樣"); return; }
   state.day.items=[...state.day.items,...add]; renderLog(); saveDay();
