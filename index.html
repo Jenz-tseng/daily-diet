@@ -1155,7 +1155,7 @@ function editSave(id,box){
   const rem=box.querySelector('[data-e="rem"]').checked;
   state.day.items=state.day.items.map(i=>{
     if(i.id!==id) return i;
-    const n={...i,kcal:r0(v("kcal")),p:r1(v("p")||0),c:r1(v("c")||0),f:r1(v("f")||0),unit:String(i.unit||"").replace(/・照片估算|・自訂$/,"")+"・已修改"};
+    const n={...i,kcal:r0(v("kcal")),p:r1(v("p")||0),c:r1(v("c")||0),f:r1(v("f")||0),unit:String(i.unit||"").replace(/・照片估算|・自訂$|・約 [\d.]+ g|・已修改/g,"")+"・已修改"};
     const all=myFoods(), k=myKey(i.name);
     if(rem){ all[k]={name:i.name,portion:i.portion||"",unit:(i.portion||"一份")+"・我的食物",kcal:n.kcal,p:n.p,c:n.c,f:n.f}; }
     else delete all[k];
