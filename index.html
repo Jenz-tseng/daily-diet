@@ -297,7 +297,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;max-width:70ch}
 
   <section class="card journey" id="journey">
     <div class="buddy-wrap">
-      <svg id="buddy" viewBox="0 0 120 170" role="img" aria-label="體態示意小人"></svg>
+      <svg id="buddy" viewBox="0 24 120 144" role="img" aria-label="體態示意橘貓"></svg>
       <span class="note" id="buddyCap"></span>
     </div>
     <div class="jinfo">
@@ -968,28 +968,36 @@ function journey(){
   return {start,goal,cur,prog,logged,ok,est,byWeight:lastW!=null,lose,days,sd,
     fStart:fatOf(start,hm), fCur:fatOf(lose?Math.max(cur,goal):cur,hm)};
 }
+// 原創橘貓：f=0 苗條、f=1 圓滾滾；女生的貓戴粉紅蝴蝶結
 function buddySVG(f,sex){
-  const cx=60, sh=34+12*f, bw=28+42*f, hw=30+24*f, hr=17+3*f, lw=10+7*f, lx=6+7*f;
-  const shirt = sex==="f" ? "var(--prot)" : "var(--accent)";
-  const legs = `<rect x="${cx-lx-lw/2}" y="112" width="${lw}" height="42" rx="${lw/2}" fill="var(--fat)"/>
-    <rect x="${cx+lx-lw/2}" y="112" width="${lw}" height="42" rx="${lw/2}" fill="var(--fat)"/>
-    <ellipse cx="${cx-lx}" cy="156" rx="${lw/2+3}" ry="4" fill="var(--fg)"/><ellipse cx="${cx+lx}" cy="156" rx="${lw/2+3}" ry="4" fill="var(--fg)"/>`;
-  const torso = `M${cx-sh/2} 60 C${cx-bw/2-4} 70 ${cx-bw/2-6} 96 ${cx-hw/2} 116 L${cx+hw/2} 116 C${cx+bw/2+6} 96 ${cx+bw/2+4} 70 ${cx+sh/2} 60 Z`;
-  const arms = [-1,1].map(s=>`<line x1="${cx+s*(sh/2-2)}" y1="64" x2="${cx+s*(bw/2+9)}" y2="104" stroke="${shirt}" stroke-width="${9+4*f}" stroke-linecap="round"/>
-    <circle cx="${cx+s*(bw/2+9)}" cy="106" r="${4.5+1.5*f}" fill="var(--skin)"/>`).join("");
-  const skirt = sex==="f" ? `<path d="M${cx-hw/2-2} 104 L${cx+hw/2+2} 104 L${cx+hw/2+12} 128 L${cx-hw/2-12} 128 Z" fill="var(--prot)"/>` : "";
-  const hairBack = sex==="f" ? `<path d="M${cx-hr-3} 34 Q${cx-hr-6} 60 ${cx-hr+2} 64 L${cx+hr-2} 64 Q${cx+hr+6} 60 ${cx+hr+3} 34 Z" fill="var(--hair)"/>` : "";
-  const hairTop = sex==="f"
-    ? `<path d="M${cx-hr-2} 36 Q${cx-hr-2} 12 ${cx} 12 Q${cx+hr+2} 12 ${cx+hr+2} 36 Q${cx+hr-3} 25 ${cx+4} 23 Q${cx-6} 27 ${cx-hr+2} 30 Z" fill="var(--hair)"/>`
-    : `<path d="M${cx-hr} 30 Q${cx-hr+2} ${12} ${cx} 13 Q${cx+hr-2} ${12} ${cx+hr} 30 Q${cx+6} 20 ${cx-hr} 30 Z" fill="var(--hair)"/>`;
-  return `<ellipse cx="${cx}" cy="160" rx="${30+14*f}" ry="5" fill="var(--sunk)"/>
-    ${legs}${hairBack}${arms}
-    <rect x="${cx-5}" y="46" width="10" height="16" fill="var(--skin)"/>
-    <path d="${torso}" fill="${shirt}"/>${skirt}
-    <ellipse cx="${cx}" cy="32" rx="${hr}" ry="${hr-0.5}" fill="var(--skin)"/>${hairTop}
-    <circle cx="${cx-6}" cy="33" r="1.8" fill="var(--face)"/><circle cx="${cx+6}" cy="33" r="1.8" fill="var(--face)"/>
-    <ellipse cx="${cx-9-2*f}" cy="38" rx="${2.5+f}" ry="1.5" fill="var(--prot)" opacity=".35"/><ellipse cx="${cx+9+2*f}" cy="38" rx="${2.5+f}" ry="1.5" fill="var(--prot)" opacity=".35"/>
-    <path d="M${cx-4} 39 Q${cx} 42.5 ${cx+4} 39" stroke="var(--face)" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+  const cx=60, O="#5b3a24", OR="#f39a3d", ST="#d9772a", W="#fff7ec", PK="#f7a1a8";
+  const bw=19+21*f, by=123, bry=31+2*f;            // 身體寬度隨體態變化
+  const hx=30+6*f, hy=27+3*f, hc=60, H=72;            // 頭（臉頰也會變圓）
+  const st=`stroke="${O}" stroke-width="2.2" stroke-linejoin="round"`;
+  const tx=cx+bw-6;
+  const tail=`<path d="M${tx} 146 C${tx+20} 146 ${tx+22} 120 ${tx+12} 104" fill="none" stroke="${O}" stroke-width="11" stroke-linecap="round"/>
+    <path d="M${tx} 146 C${tx+20} 146 ${tx+22} 120 ${tx+12} 104" fill="none" stroke="${OR}" stroke-width="6.6" stroke-linecap="round"/>
+    <path d="M${tx+17.5} 122 l5 -1 M${tx+15.5} 112 l5 -1.5" stroke="${ST}" stroke-width="2.4" stroke-linecap="round"/>`;
+  const body=`<ellipse cx="${cx}" cy="${by}" rx="${bw}" ry="${bry}" fill="${OR}" ${st}/>
+    <ellipse cx="${cx}" cy="${by+7}" rx="${bw*0.64}" ry="${bry*0.7}" fill="${W}"/>
+    ${[-1,1].map(s=>`<path d="M${cx+s*(bw-1)} ${by-8} q${-s*7} 2 ${-s*9} 6 M${cx+s*(bw-0.5)} ${by+3} q${-s*6} 2 ${-s*8} 6" stroke="${ST}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`).join("")}`;
+  const feet=[-1,1].map(s=>`<ellipse cx="${cx+s*(bw*0.48+2)}" cy="153" rx="10" ry="5.5" fill="${W}" ${st}/>
+    <path d="M${cx+s*(bw*0.48+2)-2.5} 151 v3.5 M${cx+s*(bw*0.48+2)+2.5} 151 v3.5" stroke="${O}" stroke-width="1.4" stroke-linecap="round"/>`).join("");
+  const paws=[-1,1].map(s=>`<ellipse cx="${cx+s*(bw*0.55)}" cy="${by-2}" rx="7.5" ry="6.5" fill="${W}" ${st}/>`).join("");
+  const ear=s=>`<path d="M${hc+s*hx*0.92} ${H-hy*0.15} L${hc+s*hx*0.82} ${H-hy-11} L${hc+s*hx*0.22} ${H-hy*0.9} Z" fill="${OR}" ${st}/>
+    <path d="M${hc+s*hx*0.78} ${H-hy*0.35} L${hc+s*hx*0.74} ${H-hy-4} L${hc+s*hx*0.4} ${H-hy*0.82} Z" fill="${PK}"/>`;
+  const head=`${ear(-1)}${ear(1)}<ellipse cx="${hc}" cy="${H}" rx="${hx}" ry="${hy}" fill="${OR}" ${st}/>
+    <path d="M${hc-6} ${H-hy+2} v7 M${hc} ${H-hy+1} v9 M${hc+6} ${H-hy+2} v7" stroke="${ST}" stroke-width="3" stroke-linecap="round"/>
+    <path d="M${hc-hx+1} ${H-2} h7 M${hc-hx+2} ${H+4} h6 M${hc+hx-1} ${H-2} h-7 M${hc+hx-2} ${H+4} h-6" stroke="${ST}" stroke-width="2.6" stroke-linecap="round"/>
+    <ellipse cx="${hc}" cy="${H+11}" rx="${13+3*f}" ry="${9.5+f}" fill="${W}"/>`;
+  const ex=hx*0.42;
+  const face=`<path d="M${hc-ex-4} ${H+2} Q${hc-ex} ${H-3} ${hc-ex+4} ${H+2} M${hc+ex-4} ${H+2} Q${hc+ex} ${H-3} ${hc+ex+4} ${H+2}" stroke="${O}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <ellipse cx="${hc-hx*0.62}" cy="${H+9}" rx="${4+f}" ry="2.6" fill="${PK}" opacity=".8"/><ellipse cx="${hc+hx*0.62}" cy="${H+9}" rx="${4+f}" ry="2.6" fill="${PK}" opacity=".8"/>
+    <path d="M${hc-2.6} ${H+6.5} h5.2 l-2.6 3 z" fill="#e8737f" stroke="#e8737f" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M${hc-5.5} ${H+11} Q${hc-2.7} ${H+15} ${hc} ${H+11} Q${hc+2.7} ${H+15} ${hc+5.5} ${H+11}" stroke="${O}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <path d="M${hc-11} ${H+10} l-12 -2 M${hc-11} ${H+13.5} l-12 1.5 M${hc+11} ${H+10} l12 -2 M${hc+11} ${H+13.5} l12 1.5" stroke="${O}" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>`;
+  const bow = sex==="f" ? `<g transform="translate(${hc+hx*0.55} ${H-hy+1}) rotate(18)"><path d="M0 0 L-9 -6 L-9 6 Z M0 0 L9 -6 L9 6 Z" fill="${PK}" ${st}/><circle r="3" fill="#e8737f" ${st}/></g>` : "";
+  return `<ellipse cx="${cx}" cy="160" rx="${26+16*f}" ry="5" fill="var(--sunk)"/>${tail}${body}${feet}${paws}${head}${face}${bow}`;
 }
 // 小人胖瘦用動畫過渡；第一次載入從起點體態慢慢變到目前體態
 let buddyF=null, buddyAnim=0;
