@@ -1168,6 +1168,14 @@ $("date").addEventListener("change",e=>{ if(e.target.value) goDate(e.target.valu
 $("prevDay").addEventListener("click",()=>goDate(shift(state.date,-1)));
 $("nextDay").addEventListener("click",()=>goDate(shift(state.date,1)));
 $("today").addEventListener("click",()=>goDate(todayStr()));
+// 每天自動重新開始：網頁開著跨過午夜，或隔天從背景切回來時，如果原本看的是「今天」就切到新的一天
+let lastToday=todayStr();
+function rollDay(){ const t=todayStr(); if(t===lastToday) return;
+  const wasToday=state.date===lastToday; lastToday=t;
+  if(wasToday){ goDate(t); toast("新的一天開始了，步數和飲食從 0 重新計算"); } }
+setInterval(rollDay,60000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) rollDay(); });
+window.addEventListener("pageshow",rollDay);
 $("histSeg").addEventListener("click",e=>{
   const b=e.target.closest("button"); if(!b) return;
   hist.mode=b.dataset.v;
@@ -1401,13 +1409,17 @@ $("pAdd").addEventListener("click",()=>{
 })();
 // 從 iPhone「捷徑」帶入 Apple 健康資料：網址加上 #steps=8532&weight=72.4&date=2026-12-15（date 可省略，預設今天）
 // 建議用 # 而不是 ?：# 後面的內容不會傳到伺服器
+window.addEventListener("hashchange",()=>importFromUrl());
 function importFromUrl(){
+  rollDay();
   let q; try{ q=new URLSearchParams(/steps=|weight=/.test(location.hash)?location.hash.slice(1):location.search); }catch(e){ return; }
   const clean = v => v==null ? null : num(String(v).replace(/[,，\s]/g,""));
   const steps=clean(q.get("steps")), weight=clean(q.get("weight"));
   if(steps==null&&weight==null) return;
   const dq=q.get("date"), d=/^\d{4}-\d{2}-\d{2}$/.test(dq||"")?dq:todayStr();
   if(d!==state.date){ state.date=d; loadDay(); }
+  if(steps!=null&&steps>100000){ try{ history.replaceState(null,"",location.pathname); }catch(e){}
+    setTimeout(()=>toast(`收到 ${Math.round(steps).toLocaleString()} 步，看起來是累計總數，沒有存入。請確認捷徑有設「開始日期 是 今天」`),300); return; }
   if(steps!=null&&steps>=0) state.day.steps=Math.round(steps);
   if(weight!=null&&weight>20&&weight<400) state.day.weight=Math.round(weight*10)/10;
   saveDay(); renderLog();
