@@ -8,22 +8,14 @@ const FALLBACK_MODEL = "gpt-4o-mini"; // OpenAI 預計 2027-01-14 停用
 const MAX_IMAGE_CHARS = 3_000_000; // data URL 長度上限，約 2 MB 的圖片
 
 // 兩種請求：照片辨識（回傳品項、克數、每 100 公克營養），以及使用者改過品項後的重新計算（純文字）
-const PHOTO_PROMPT = `你是台灣的營養師。附上的照片可能是一餐食物，也可能是包裝上的「營養標示」表格（或同時拍到包裝和標示）。
-
-【照片是營養標示時】
-直接讀出表格上的文字和數字，不要用估的：
-- 優先用「每 100 公克」或「每 100 毫升」那一欄當作每 100 公克的數值（毫升視同公克）。
-- 只有「每份」時，用每份數值 ÷ 每份公克數 × 100 換算；只有「每日參考值百分比」時，依台灣每日參考值換算（熱量 2000 大卡、蛋白質 60 g、碳水化合物 300 g、脂肪 60 g）。
-- 醣類用「碳水化合物」，不是「糖」。
-- name 用包裝上看得到的品名，看不到就寫「營養標示食品」。
-- grams 是使用者實際吃下的量：依「使用者補充」換算，例如「吃半包」＝本包裝份數 × 每份公克數 ÷ 2、「吃 2 份」＝每份公克數 × 2、「喝 300ml」＝300。沒有補充份量時，用整包（每份公克數 × 本包裝份數）；連這也讀不到就用一份。
-- 加上 "label":true；note 寫出你讀到的每份公克數、本包裝份數，以及怎麼換算出 grams。
-- 字看不清楚的欄位，在 note 說明哪個數字是推估的。
-
-【照片是一餐食物時】
-辨識照片中每一樣食物，估計實際重量（公克），以及該食物以照片中烹調方式的每 100 公克營養。若有醬汁、勾芡、油炸，要算進每 100 公克的數值。使用者補充了份量（例如「飯只吃一半」）就照補充調整 grams。
-
-若照片既不是食物也不是營養標示，items 回傳空陣列。
+const PHOTO_PROMPT = `你是台灣的營養師。附上的照片是一餐食物。請辨識照片中每一樣食物，估計實際重量（公克），以及該食物以照片中烹調方式的每 100 公克營養。
+若有醬汁、勾芡、油炸，要算進每 100 公克的數值。使用者補充了份量（例如「飯只吃一半」）就照補充調整 grams。
+例外：如果照片拍的是包裝上的「營養標示」表格，就直接讀表格上的數字，不要用估的：
+- 每 100 公克的數值優先用「每 100 公克／每 100 毫升」那一欄；只有「每份」時用每份數值 ÷ 每份公克數 × 100 換算。醣類用「碳水化合物」。
+- name 用包裝上的品名，看不到就寫「營養標示食品」；加上 "label":true。
+- grams 依使用者補充換算（例如「吃半包」＝每份公克數 × 本包裝份數 ÷ 2、「吃 2 份」＝每份公克數 × 2、「喝 300ml」＝300）；沒寫就以整包計，讀不到包裝份數就以一份計。
+- note 寫出讀到的每份公克數、本包裝份數與 grams 的算法。
+只有照片完全不是食物、也不是營養標示時，items 才回傳空陣列。
 只回覆 JSON，格式如下，不要其他文字：
 {"items":[{"name":"白飯","grams":160,"kcal100":175,"p100":5,"c100":39,"f100":0.4}],"note":"一句話說明估計的不確定處"}
 grams 為公克；kcal100 為每 100 公克大卡；p100/c100/f100 為每 100 公克蛋白質、醣類、脂肪公克數；都是數字。`;
@@ -111,10 +103,13 @@ export default {
     const model = env.MODEL || DEFAULT_MODEL;
     let res = await callResponses(env, model, prompt, image, effort);
     let out = res.status ? null : normalize(res.text);
-    if (!out && res.status !== 429 && model !== FALLBACK_MODEL) {
+    const empty = out && image && !(out.items || []).length;
+    if ((!out || empty) && res.status !== 429 && model !== FALLBACK_MODEL) {
       console.error("primary model failed", model, res.status || "bad_json", res.detail || String(res.text).slice(0, 300));
+      const prev = { res, out };
       res = await callChat(env, FALLBACK_MODEL, prompt, image);
       out = res.status ? null : normalize(res.text);
+      if (!out && prev.out) ({ res, out } = prev);
     }
     if (res.status) return json({ error: res.status === 429 ? "rate_limited" : "upstream_error" }, res.status === 429 ? 429 : 502, origin);
     if (!out) { console.error("invalid json", String(res.text).slice(0, 300)); return json({ error: "invalid_json" }, 502, origin); }

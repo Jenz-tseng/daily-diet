@@ -1287,22 +1287,14 @@ async function initPhoto(){
   }catch(e){}
 }
 // 與 worker/worker.js 的提示相同；在 Claude 裡開啟時由頁面直接送出
-const PHOTO_PROMPT = `你是台灣的營養師。附上的照片可能是一餐食物，也可能是包裝上的「營養標示」表格（或同時拍到包裝和標示）。
-
-【照片是營養標示時】
-直接讀出表格上的文字和數字，不要用估的：
-- 優先用「每 100 公克」或「每 100 毫升」那一欄當作每 100 公克的數值（毫升視同公克）。
-- 只有「每份」時，用每份數值 ÷ 每份公克數 × 100 換算；只有「每日參考值百分比」時，依台灣每日參考值換算（熱量 2000 大卡、蛋白質 60 g、碳水化合物 300 g、脂肪 60 g）。
-- 醣類用「碳水化合物」，不是「糖」。
-- name 用包裝上看得到的品名，看不到就寫「營養標示食品」。
-- grams 是使用者實際吃下的量：依「使用者補充」換算，例如「吃半包」＝本包裝份數 × 每份公克數 ÷ 2、「吃 2 份」＝每份公克數 × 2、「喝 300ml」＝300。沒有補充份量時，用整包（每份公克數 × 本包裝份數）；連這也讀不到就用一份。
-- 加上 "label":true；note 寫出你讀到的每份公克數、本包裝份數，以及怎麼換算出 grams。
-- 字看不清楚的欄位，在 note 說明哪個數字是推估的。
-
-【照片是一餐食物時】
-辨識照片中每一樣食物，估計實際重量（公克），以及該食物以照片中烹調方式的每 100 公克營養。若有醬汁、勾芡、油炸，要算進每 100 公克的數值。使用者補充了份量（例如「飯只吃一半」）就照補充調整 grams。
-
-若照片既不是食物也不是營養標示，items 回傳空陣列。
+const PHOTO_PROMPT = `你是台灣的營養師。附上的照片是一餐食物。請辨識照片中每一樣食物，估計實際重量（公克），以及該食物以照片中烹調方式的每 100 公克營養。
+若有醬汁、勾芡、油炸，要算進每 100 公克的數值。使用者補充了份量（例如「飯只吃一半」）就照補充調整 grams。
+例外：如果照片拍的是包裝上的「營養標示」表格，就直接讀表格上的數字，不要用估的：
+- 每 100 公克的數值優先用「每 100 公克／每 100 毫升」那一欄；只有「每份」時用每份數值 ÷ 每份公克數 × 100 換算。醣類用「碳水化合物」。
+- name 用包裝上的品名，看不到就寫「營養標示食品」；加上 "label":true。
+- grams 依使用者補充換算（例如「吃半包」＝每份公克數 × 本包裝份數 ÷ 2、「吃 2 份」＝每份公克數 × 2、「喝 300ml」＝300）；沒寫就以整包計，讀不到包裝份數就以一份計。
+- note 寫出讀到的每份公克數、本包裝份數與 grams 的算法。
+只有照片完全不是食物、也不是營養標示時，items 才回傳空陣列。
 只回覆 JSON，格式如下，不要其他文字：
 {"items":[{"name":"白飯","grams":160,"kcal100":175,"p100":5,"c100":39,"f100":0.4}],"note":"一句話說明估計的不確定處"}
 grams 為公克；kcal100 為每 100 公克大卡；p100/c100/f100 為每 100 公克蛋白質、醣類、脂肪公克數；都是數字。`;
@@ -1326,11 +1318,11 @@ const CUSTOM_PROMPT = `你是台灣的營養師。使用者要記錄一樣自己
 {"name":"雞肉飯","grams":250,"kcal":430,"p":17,"c":66,"f":10,"basis":"一句話說明依據，例如：依包裝標示每包 42 ml"}
 grams 為這一份的公克數；kcal、p、c、f 為這一整份的熱量（大卡）與蛋白質、醣類、脂肪（公克）；都是數字。
 食物：`;
-// 照片先縮到長邊 1600px 再送出：營養標示的小字還讀得到，也不會太大
+// 照片先縮到長邊 1280px 再送出：營養標示的小字還讀得到，也不會太大
 function shrink(file){
   return new Promise((res,rej)=>{
     const img=new Image(), url=URL.createObjectURL(file);
-    img.onload=()=>{ const s=Math.min(1,1600/Math.max(img.width,img.height)), c=document.createElement("canvas");
+    img.onload=()=>{ const s=Math.min(1,1280/Math.max(img.width,img.height)), c=document.createElement("canvas");
       c.width=Math.round(img.width*s); c.height=Math.round(img.height*s);
       c.getContext("2d").drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg",0.85)); };
     img.onerror=()=>rej({code:"image_rejected"}); img.src=url;
@@ -1443,7 +1435,7 @@ function photoErr(code){
     : code==="not_configured"?"後端尚未設定完成，請聯絡網站管理者。"
     : code==="rate_limited"?"使用次數或額度暫時達到上限，稍後再試。"
     : code==="image_rejected"?"這張照片無法讀取，請換一張 JPG 或 PNG。"
-    : "請再試一次，或改用上方清單加入。";
+    : `請再試一次，或改用自訂食物加入。${code?`（原因代碼：${code}）`:""}`;
 }
 function pReset(){ if(pCtl) pCtl.abort(); $("pResult").hidden=true; $("pFile").value=""; pFound=[]; }
 // 不指定 capture，手機會讓使用者選擇拍照、相簿或檔案
